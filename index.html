@@ -760,9 +760,15 @@
       <!-- Thẻ phân loại bên trong thư mục đang chọn (giống các tab của Quizlet) -->
       <div id="dsTab" class="hang tabHang" role="group" aria-label="Thẻ phân loại trong thư mục" style="display:none"></div>
       <p class="muted" style="margin:14px 0 4px">Bấm vào một học phần để mở và học các từ bên trong.</p>
-      <div class="hang">
+      <div class="hang" style="align-items:center">
         <button id="taoHP" class="nut tim">＋ Tạo học phần</button>
         <button id="btnChonHP" class="nut" aria-pressed="false">☑ Chọn nhiều để chuyển</button>
+        <select id="sapXepHP" aria-label="Sắp xếp học phần" style="padding:8px 12px;font-size:14px">
+          <option value="moi">⬇ Mới nhất</option>
+          <option value="cu">⬆ Cũ nhất</option>
+          <option value="az">🔤 Tên A–Z</option>
+          <option value="za">🔤 Tên Z–A</option>
+        </select>
       </div>
       <div class="hang" id="thanhChuyen" style="display:none; align-items:center">
         <button id="chonHetHP" class="nut">☑ Chọn tất cả đang hiện</button>
@@ -2817,6 +2823,22 @@
       nut.disabled = daChonHP.size === 0 || document.getElementById("chuyenDen").value === "__";
     }
 
+    var kieuSapXepHP = "cu";
+    try {
+      var sxLuu = localStorage.getItem("sapXepHPNga");
+      if (sxLuu === "moi" || sxLuu === "cu" || sxLuu === "az" || sxLuu === "za") kieuSapXepHP = sxLuu;
+    } catch (loi) {}
+    (function () {
+      var sel = document.getElementById("sapXepHP");
+      if (!sel) return;
+      sel.value = kieuSapXepHP;
+      sel.onchange = function () {
+        kieuSapXepHP = this.value;
+        try { localStorage.setItem("sapXepHPNga", kieuSapXepHP); } catch (loi) {}
+        veThuVien();
+      };
+    })();
+
     function veThuVien() {
       veTongSo();
       veSRS();
@@ -2898,13 +2920,30 @@
       // --- Hàng thẻ phân loại của thư mục đang chọn ---
       veHangTab();
 
-      // --- Danh sách học phần (chỉ hiện những học phần thuộc bộ lọc) ---
+      // --- Danh sách học phần (lọc + sắp xếp) ---
       var vung = document.getElementById("dsHocPhan");
       vung.innerHTML = "";
-      var coHP = false;
+      var selSX = document.getElementById("sapXepHP");
+      if (selSX && selSX.value !== kieuSapXepHP) selSX.value = kieuSapXepHP;
+      var dsHien = [];
       thuVien.forEach(function (hp, i) {
-        if (!thuocLoc(hp)) return;
-        coHP = true;
+        if (thuocLoc(hp)) dsHien.push({ hp: hp, i: i });
+      });
+      dsHien.sort(function (a, b) {
+        if (kieuSapXepHP === "az") {
+          return String(a.hp.ten || "").localeCompare(String(b.hp.ten || ""), ["ru", "vi"], { numeric: true, sensitivity: "base" });
+        }
+        if (kieuSapXepHP === "za") {
+          return String(b.hp.ten || "").localeCompare(String(a.hp.ten || ""), ["ru", "vi"], { numeric: true, sensitivity: "base" });
+        }
+        var ta = Number.isFinite(a.hp.taoLuc) ? a.hp.taoLuc : a.i;
+        var tb = Number.isFinite(b.hp.taoLuc) ? b.hp.taoLuc : b.i;
+        if (kieuSapXepHP === "moi") return (tb - ta) || (b.i - a.i);
+        return (ta - tb) || (a.i - b.i);
+      });
+      var coHP = dsHien.length > 0;
+      dsHien.forEach(function (item) {
+        var hp = item.hp, i = item.i;
         var soThuoc = hp.tu.filter(function (t) { return t.thuoc; }).length;
         var nut = document.createElement("button");
         nut.className = "hocPhan" + (i === hienTai ? " dangMo" : "");
@@ -3010,7 +3049,7 @@
       var mucDich = dangXemThuMuc() ? locMuc : null;
       var goiY = goiYTenHocPhan(mucDich);
       nhapTen("Tạo học phần mới", goiY, function (ten) {
-        thuVien.push({ id: taoId(), ten: ten, tu: [], mucId: mucDich, tabId: tabHienTai() });
+        thuVien.push({ id: taoId(), ten: ten, tu: [], mucId: mucDich, tabId: tabHienTai(), taoLuc: Date.now() });
         moHocPhan(thuVien.length - 1);
       });
     };
