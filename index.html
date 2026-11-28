@@ -1444,6 +1444,11 @@
       veThongKe();
     }
     window._ghiPhienPomo = ghiPomo;
+    window._thongTinNhacHoc = function () {
+      var p = phienSRS();
+      var o = thongKe.ngay[khoaNgay(new Date())];
+      return { den: p.den, moiChon: p.moiChon, tongCanOn: p.list.length, bietHomNay: o ? o.biet : 0, mucTieu: thongKe.mucTieu };
+    };
 
     function coHoc(d) { var o = thongKe.ngay[khoaNgay(d)]; return !!o && o.biet > 0; }
 
@@ -4967,17 +4972,19 @@
   </script>
 
   <!-- ===== ĐỒNG HỒ POMODORO & MÀN HÌNH NGHỈ BẮT BUỘC ===== -->
-  <button id="pomoWidget" type="button" title="Đồng hồ Pomodoro (ẩn khi vào Zen Mode)" aria-label="Đồng hồ Pomodoro">
+  <button id="pomoWidget" type="button" title="Đồng hồ Pomodoro & Thông báo (ẩn khi vào Zen Mode)" aria-label="Đồng hồ Pomodoro">
     <span class="cham" aria-hidden="true"></span>
     <span>🍅</span>
     <span id="pomoText">20:00</span>
   </button>
 
-  <div id="pomoPop" role="dialog" aria-label="Cài đặt Pomodoro">
+  <div id="pomoPop" role="dialog" aria-label="Cài đặt Pomodoro và Thông báo" style="max-height:78vh;overflow-y:auto">
     <h3>
       <span>🍅 Pomodoro</span>
+      <span id="pomoChuKy" class="muted" style="font-size:12px;font-weight:600">Phiên 0/3</span>
       <button type="button" id="pomoDongPop" class="nut" style="padding:4px 9px;font-size:13px">✕</button>
     </h3>
+
     <div class="pomoDong">
       <label for="pomoHocPhut">Thời gian học (phút)</label>
       <input type="number" id="pomoHocPhut" min="1" max="180" value="20" inputmode="numeric">
@@ -4988,8 +4995,9 @@
       <button type="button" data-hoc="25">25p</button>
       <button type="button" data-hoc="45">45p</button>
     </div>
+
     <div class="pomoDong">
-      <label for="pomoNghiPhut">Nghỉ bắt buộc (phút)</label>
+      <label for="pomoNghiPhut">Nghỉ ngắn (phút)</label>
       <input type="number" id="pomoNghiPhut" min="1" max="60" value="2" inputmode="numeric">
     </div>
     <div class="pomoNhanh" id="pomoNhanhNghi">
@@ -4998,10 +5006,39 @@
       <button type="button" data-nghi="3">3p</button>
       <button type="button" data-nghi="5">5p</button>
     </div>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">Khi bật Zen Mode đồng hồ sẽ tự ẩn và chạy ngầm, đến giờ nghỉ sẽ tự khóa màn hình để bạn nghỉ ngơi.</p>
+
+    <div class="pomoDong">
+      <label for="pomoNghiDaiPhut">Nghỉ dài sau 3 phiên (phút)</label>
+      <input type="number" id="pomoNghiDaiPhut" min="1" max="90" value="10" inputmode="numeric">
+    </div>
+    <div class="pomoNhanh" id="pomoNhanhNghiDai">
+      <button type="button" data-nghidai="10">10p</button>
+      <button type="button" data-nghidai="15">15p</button>
+      <button type="button" data-nghidai="20">20p</button>
+      <button type="button" data-nghidai="30">30p</button>
+    </div>
+
     <div class="pomoNut">
       <button type="button" id="pomoToggle" class="nut tim">▶ Bắt đầu</button>
       <button type="button" id="pomoReset" class="nut">↺ Đặt lại</button>
+    </div>
+
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--vienHop)">
+      <div class="pomoDong" style="margin-top:0">
+        <span style="font-weight:700">🔔 Thông báo nổi</span>
+        <button type="button" id="pomoQuyenTB" class="nut" style="padding:5px 10px;font-size:12.5px">Bật thông báo</button>
+      </div>
+      <div class="pomoDong">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="pomoNhacBat" style="width:16px;height:16px;accent-color:var(--timNhat)">
+          <span>Nhắc học hằng ngày</span>
+        </label>
+        <input type="time" id="pomoNhacGio" value="20:00" style="width:94px;padding:4px 6px;font-size:13.5px;background:var(--nen);color:var(--chu);border:1.5px solid var(--vien);border-radius:8px">
+      </div>
+      <div class="pomoDong" style="margin-bottom:0">
+        <span id="pomoTBStat" class="muted" style="font-size:12px"></span>
+        <button type="button" id="pomoThuTB" class="nut" style="padding:4px 9px;font-size:12px">Thử</button>
+      </div>
     </div>
   </div>
 
@@ -5023,16 +5060,23 @@
   <script>
   (function () {
     var POMO_KEY = "pomoNga";
-    var cfg = { hoc: 20, nghi: 2 };
+    var NHAC_KEY = "nhacHocNgayCuoi";
+    var CHU_KY_DAI = 3;
+    var cfg = { hoc: 20, nghi: 2, nghiDai: 10, nhacBat: false, nhacGio: "20:00" };
     try {
       var luuCfg = JSON.parse(localStorage.getItem(POMO_KEY) || "null");
       if (luuCfg) {
         if (luuCfg.hoc >= 1 && luuCfg.hoc <= 180) cfg.hoc = Math.round(luuCfg.hoc);
         if (luuCfg.nghi >= 1 && luuCfg.nghi <= 60) cfg.nghi = Math.round(luuCfg.nghi);
+        if (luuCfg.nghiDai >= 1 && luuCfg.nghiDai <= 90) cfg.nghiDai = Math.round(luuCfg.nghiDai);
+        if (typeof luuCfg.nhacBat === "boolean") cfg.nhacBat = luuCfg.nhacBat;
+        if (typeof luuCfg.nhacGio === "string" && /^\d{2}:\d{2}$/.test(luuCfg.nhacGio)) cfg.nhacGio = luuCfg.nhacGio;
       }
     } catch (e) {}
 
     var state = "idle"; // idle | focus | paused | break | breakDone
+    var chuKy = 0;      // số phiên đã xong trong chu kỳ 3 phiên (0..3)
+    var dangNghiDai = false;
     var conLai = cfg.hoc * 60;
     var tongNghi = cfg.nghi * 60;
     var endAt = 0;
@@ -5041,11 +5085,19 @@
     var widget = document.getElementById("pomoWidget");
     var txt = document.getElementById("pomoText");
     var pop = document.getElementById("pomoPop");
+    var chuKyEl = document.getElementById("pomoChuKy");
     var inpHoc = document.getElementById("pomoHocPhut");
     var inpNghi = document.getElementById("pomoNghiPhut");
+    var inpNghiDai = document.getElementById("pomoNghiDaiPhut");
     var btnToggle = document.getElementById("pomoToggle");
     var btnReset = document.getElementById("pomoReset");
     var btnDongPop = document.getElementById("pomoDongPop");
+
+    var btnQuyenTB = document.getElementById("pomoQuyenTB");
+    var cbNhacBat = document.getElementById("pomoNhacBat");
+    var inpNhacGio = document.getElementById("pomoNhacGio");
+    var tbStat = document.getElementById("pomoTBStat");
+    var btnThuTB = document.getElementById("pomoThuTB");
 
     var overlay = document.getElementById("pomoNghiOverlay");
     var nghiGio = document.getElementById("pomoNghiGio");
@@ -5058,6 +5110,9 @@
 
     inpHoc.value = cfg.hoc;
     inpNghi.value = cfg.nghi;
+    inpNghiDai.value = cfg.nghiDai;
+    cbNhacBat.checked = cfg.nhacBat;
+    inpNhacGio.value = cfg.nhacGio;
 
     function luuCfgPomo() {
       try { localStorage.setItem(POMO_KEY, JSON.stringify(cfg)); } catch (e) {}
@@ -5088,6 +5143,130 @@
       } catch (e) {}
     }
 
+    // ===== THÔNG BÁO NỔI (Web Notification + Service Worker) =====
+    function hoTroTB() { return typeof Notification !== "undefined"; }
+
+    function banThongBaoNoi(tieuDe, noiDung, tag) {
+      if (!hoTroTB() || Notification.permission !== "granted") return false;
+      var opts = {
+        body: noiDung,
+        icon: "./icon-192.png",
+        badge: "./icon-192.png",
+        vibrate: [180, 90, 180],
+        tag: tag || "the-nga-tb",
+        renotify: true
+      };
+      try {
+        if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg && reg.showNotification) reg.showNotification(tieuDe, opts);
+            else new Notification(tieuDe, opts);
+          }).catch(function () {
+            try { new Notification(tieuDe, opts); } catch (e) {}
+          });
+          return true;
+        }
+        new Notification(tieuDe, opts);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function capNhatUIThongBao() {
+      if (!hoTroTB()) {
+        btnQuyenTB.textContent = "Không hỗ trợ";
+        btnQuyenTB.disabled = true;
+        tbStat.textContent = "Trình duyệt không hỗ trợ thông báo";
+        return;
+      }
+      var p = Notification.permission;
+      if (p === "granted") {
+        btnQuyenTB.textContent = "✓ Đã bật";
+        btnQuyenTB.className = "nut";
+        tbStat.textContent = cfg.nhacBat ? ("Nhắc học lúc " + cfg.nhacGio) : "Thông báo Pomodoro sẵn sàng";
+      } else if (p === "denied") {
+        btnQuyenTB.textContent = "Đã bị chặn";
+        btnQuyenTB.className = "nut nguy";
+        tbStat.textContent = "Mở cài đặt trình duyệt để cho phép";
+      } else {
+        btnQuyenTB.textContent = "Bật thông báo";
+        btnQuyenTB.className = "nut tim";
+        tbStat.textContent = "Cần cấp quyền để hiện thông báo nổi";
+      }
+    }
+
+    function xinQuyenTB(cb) {
+      if (!hoTroTB()) return;
+      if (Notification.permission === "granted") { capNhatUIThongBao(); if (cb) cb(true); return; }
+      if (Notification.permission === "denied") { capNhatUIThongBao(); if (cb) cb(false); return; }
+      Notification.requestPermission().then(function (res) {
+        capNhatUIThongBao();
+        if (cb) cb(res === "granted");
+      }).catch(function () { capNhatUIThongBao(); if (cb) cb(false); });
+    }
+
+    btnQuyenTB.onclick = function () {
+      xinQuyenTB(function (ok) {
+        if (ok) banThongBaoNoi("🔔 Đã bật thông báo nổi!", "Pomodoro và nhắc học tiếng Nga sẽ báo trên thiết bị của bạn.", "pomo-test");
+      });
+    };
+
+    btnThuTB.onclick = function () {
+      xinQuyenTB(function (ok) {
+        if (!ok) return;
+        var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
+        var nd = info
+          ? ("Hôm nay còn " + info.den + " từ đến hạn ôn · đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ.")
+          : "Thông báo nổi hoạt động bình thường!";
+        banThongBaoNoi("🍅 Thẻ từ vựng tiếng Nga", nd, "pomo-test");
+      });
+    };
+
+    cbNhacBat.onchange = function () {
+      cfg.nhacBat = cbNhacBat.checked;
+      luuCfgPomo();
+      if (cfg.nhacBat && hoTroTB() && Notification.permission === "default") xinQuyenTB();
+      capNhatUIThongBao();
+      kiemTraNhacHoc();
+    };
+
+    inpNhacGio.onchange = function () {
+      if (/^\d{2}:\d{2}$/.test(this.value)) {
+        cfg.nhacGio = this.value;
+        luuCfgPomo();
+        capNhatUIThongBao();
+      }
+    };
+
+    function ngayHomNay() {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function kiemTraNhacHoc() {
+      if (!cfg.nhacBat || !hoTroTB() || Notification.permission !== "granted") return;
+      var hn = ngayHomNay();
+      try { if (localStorage.getItem(NHAC_KEY) === hn) return; } catch (e) {}
+      var parts = cfg.nhacGio.split(":");
+      var gioHen = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+      var d = new Date();
+      var gioNay = d.getHours() * 60 + d.getMinutes();
+      if (gioNay < gioHen) return;
+
+      var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
+      if (info && info.den === 0 && info.bietHomNay >= info.mucTieu) return; // đã hoàn thành hết hôm nay
+
+      var body = info
+        ? ("Bạn còn " + info.den + " từ đến hạn ôn (hôm nay đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ). Vào học ngay nhé!")
+        : "Đến giờ ôn tập từ vựng tiếng Nga hôm nay rồi!";
+      if (banThongBaoNoi("🧠 Nhắc học tiếng Nga", body, "nhac-hoc-ngay")) {
+        try { localStorage.setItem(NHAC_KEY, hn); } catch (e) {}
+      }
+    }
+    setInterval(kiemTraNhacHoc, 30000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) kiemTraNhacHoc(); });
+
     function veNutNhanh() {
       document.querySelectorAll("#pomoNhanhHoc button").forEach(function (b) {
         b.classList.toggle("chon", +b.dataset.hoc === cfg.hoc);
@@ -5095,19 +5274,32 @@
       document.querySelectorAll("#pomoNhanhNghi button").forEach(function (b) {
         b.classList.toggle("chon", +b.dataset.nghi === cfg.nghi);
       });
+      document.querySelectorAll("#pomoNhanhNghiDai button").forEach(function (b) {
+        b.classList.toggle("chon", +b.dataset.nghidai === cfg.nghiDai);
+      });
     }
 
     function veUI() {
       txt.textContent = fmtGiay(conLai);
       widget.classList.toggle("dangChay", state === "focus");
       btnToggle.textContent = state === "focus" ? "⏸ Tạm dừng" : (state === "paused" ? "▶ Tiếp tục" : "▶ Bắt đầu");
+      var cham = "";
+      for (var i = 0; i < CHU_KY_DAI; i++) cham += (i < chuKy ? "●" : "○");
+      chuKyEl.textContent = cham + " " + chuKy + "/" + CHU_KY_DAI + " phiên";
       veNutNhanh();
+      capNhatUIThongBao();
 
       if (state === "break") {
         overlay.classList.add("hien");
-        nghiIcon.textContent = "☕";
-        nghiTieuDe.textContent = "Đến giờ nghỉ ngơi · Перерыв";
-        nghiMoTa.textContent = "Hãy rời mắt khỏi màn hình, uống ngụm nước và thả lỏng vai trong lúc đồng hồ đếm ngược nhé!";
+        if (dangNghiDai) {
+          nghiIcon.textContent = "🌴";
+          nghiTieuDe.textContent = "Nghỉ dài sau 3 phiên · Большой перерыв";
+          nghiMoTa.textContent = "Tuyệt vời! Bạn đã hoàn thành đủ 3 phiên Pomodoro. Hãy nghỉ ngơi sâu " + cfg.nghiDai + " phút để nạp lại năng lượng nhé!";
+        } else {
+          nghiIcon.textContent = "☕";
+          nghiTieuDe.textContent = "Đến giờ nghỉ ngắn · Перерыв (" + chuKy + "/3)";
+          nghiMoTa.textContent = "Hãy rời mắt khỏi màn hình, uống ngụm nước và thả lỏng vai trong lúc đồng hồ đếm ngược nhé!";
+        }
         nghiGio.textContent = fmtGiay(conLai);
         var pt = tongNghi > 0 ? Math.min(100, Math.max(0, Math.round(((tongNghi - conLai) / tongNghi) * 100))) : 100;
         thanhIn.style.width = pt + "%";
@@ -5117,7 +5309,7 @@
         overlay.classList.add("hien");
         nghiIcon.textContent = "✨";
         nghiTieuDe.textContent = "Hết giờ nghỉ! · Пора учиться";
-        nghiMoTa.textContent = "Bạn đã nghỉ đủ " + cfg.nghi + " phút. Sẵn sàng cho phiên học " + cfg.hoc + " phút tiếp theo nhé!";
+        nghiMoTa.textContent = "Bạn đã nghỉ đủ " + (dangNghiDai ? cfg.nghiDai : cfg.nghi) + " phút. Sẵn sàng cho phiên học " + cfg.hoc + " phút tiếp theo nhé!";
         nghiGio.textContent = "00:00";
         thanhIn.style.width = "100%";
         khoaGhiChu.style.display = "none";
@@ -5135,17 +5327,25 @@
       dungTimer();
       pop.classList.remove("mo");
       if (typeof window._ghiPhienPomo === "function") window._ghiPhienPomo();
+      chuKy++;
+      dangNghiDai = chuKy >= CHU_KY_DAI;
       state = "break";
-      tongNghi = cfg.nghi * 60;
+      tongNghi = (dangNghiDai ? cfg.nghiDai : cfg.nghi) * 60;
       conLai = tongNghi;
       endAt = Date.now() + tongNghi * 1000;
       keuChuong("nghi");
+      if (dangNghiDai) {
+        banThongBaoNoi("🌴 Nghỉ dài " + cfg.nghiDai + " phút!", "Bạn đã xong 3 phiên Pomodoro liên tiếp. Nghỉ ngơi sâu nhé!", "pomo-break");
+      } else {
+        banThongBaoNoi("☕ Nghỉ ngắn " + cfg.nghi + " phút (phiên " + chuKy + "/3)", "Tạm dừng học và thả lỏng mắt nhé!", "pomo-break");
+      }
       veUI();
       timer = setInterval(nhip, 250);
     }
 
     function batDauHoc(tuDau) {
       dungTimer();
+      if (dangNghiDai && chuKy >= CHU_KY_DAI) { chuKy = 0; dangNghiDai = false; }
       if (tuDau || conLai <= 0) conLai = cfg.hoc * 60;
       state = "focus";
       endAt = Date.now() + conLai * 1000;
@@ -5167,16 +5367,19 @@
           state = "breakDone";
           conLai = 0;
           keuChuong("xong");
+          banThongBaoNoi("✨ Hết giờ nghỉ!", "Sẵn sàng vào phiên học " + cfg.hoc + " phút tiếp theo nhé!", "pomo-done");
           veUI();
         }
       }
     }
 
-    function capNhatCaiDat(hocMoi, nghiMoi) {
+    function capNhatCaiDat(hocMoi, nghiMoi, nghiDaiMoi) {
       if (hocMoi >= 1 && hocMoi <= 180) cfg.hoc = Math.round(hocMoi);
       if (nghiMoi >= 1 && nghiMoi <= 60) cfg.nghi = Math.round(nghiMoi);
+      if (nghiDaiMoi >= 1 && nghiDaiMoi <= 90) cfg.nghiDai = Math.round(nghiDaiMoi);
       inpHoc.value = cfg.hoc;
       inpNghi.value = cfg.nghi;
+      inpNghiDai.value = cfg.nghiDai;
       luuCfgPomo();
       if (state === "idle") conLai = cfg.hoc * 60;
       veUI();
@@ -5193,13 +5396,17 @@
       }
     });
 
-    inpHoc.onchange = function () { capNhatCaiDat(parseInt(this.value, 10) || cfg.hoc, cfg.nghi); };
-    inpNghi.onchange = function () { capNhatCaiDat(cfg.hoc, parseInt(this.value, 10) || cfg.nghi); };
+    inpHoc.onchange = function () { capNhatCaiDat(parseInt(this.value, 10) || cfg.hoc, cfg.nghi, cfg.nghiDai); };
+    inpNghi.onchange = function () { capNhatCaiDat(cfg.hoc, parseInt(this.value, 10) || cfg.nghi, cfg.nghiDai); };
+    inpNghiDai.onchange = function () { capNhatCaiDat(cfg.hoc, cfg.nghi, parseInt(this.value, 10) || cfg.nghiDai); };
     document.querySelectorAll("#pomoNhanhHoc button").forEach(function (b) {
-      b.onclick = function () { capNhatCaiDat(+b.dataset.hoc, cfg.nghi); };
+      b.onclick = function () { capNhatCaiDat(+b.dataset.hoc, cfg.nghi, cfg.nghiDai); };
     });
     document.querySelectorAll("#pomoNhanhNghi button").forEach(function (b) {
-      b.onclick = function () { capNhatCaiDat(cfg.hoc, +b.dataset.nghi); };
+      b.onclick = function () { capNhatCaiDat(cfg.hoc, +b.dataset.nghi, cfg.nghiDai); };
+    });
+    document.querySelectorAll("#pomoNhanhNghiDai button").forEach(function (b) {
+      b.onclick = function () { capNhatCaiDat(cfg.hoc, cfg.nghi, +b.dataset.nghidai); };
     });
 
     btnToggle.onclick = function () {
@@ -5217,6 +5424,8 @@
     btnReset.onclick = function () {
       dungTimer();
       state = "idle";
+      chuKy = 0;
+      dangNghiDai = false;
       conLai = cfg.hoc * 60;
       veUI();
     };
@@ -5225,6 +5434,7 @@
       batDauHoc(true);
     };
     document.getElementById("pomoDongNghi").onclick = function () {
+      if (dangNghiDai && chuKy >= CHU_KY_DAI) { chuKy = 0; dangNghiDai = false; }
       state = "idle";
       conLai = cfg.hoc * 60;
       veUI();
@@ -5238,24 +5448,23 @@
       }
     }, true);
 
-    // Cho phép kiểm thử nội bộ (không ảnh hưởng người dùng)
     window._pomoCtrl = {
       getState: function () { return state; },
-      forceBreakNow: function (giay) {
+      getChuKy: function () { return chuKy; },
+      isLongBreak: function () { return dangNghiDai; },
+      getTongNghi: function () { return tongNghi; },
+      completeFocusNow: function () { batDauNghi(); },
+      finishBreakNow: function () {
         dungTimer();
-        pop.classList.remove("mo");
-        state = "break";
-        tongNghi = giay || (cfg.nghi * 60);
-        conLai = tongNghi;
-        endAt = Date.now() + tongNghi * 1000;
+        state = "breakDone";
+        conLai = 0;
         veUI();
-        timer = setInterval(nhip, 100);
       }
     };
 
     veUI();
+    kiemTraNhacHoc();
   })();
   </script>
-
 </body>
 </html>

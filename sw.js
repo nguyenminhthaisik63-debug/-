@@ -1,5 +1,5 @@
 // Bản lưu offline. Khi sửa app, đổi số phiên bản để máy tải lại bản mới.
-var CACHE = "flashcard-nga-v21";
+var CACHE = "flashcard-nga-v22";
 var FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -23,4 +23,17 @@ self.addEventListener("fetch", function (e) {
     }).catch(function () { return hit || caches.match("./index.html"); });
     return hit || mang;
   }));
+});
+
+// Bấm vào thông báo nổi sẽ mở lại ứng dụng
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if ("focus" in list[i]) return list[i].focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("./");
+    })
+  );
 });
