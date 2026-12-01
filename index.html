@@ -632,6 +632,17 @@
 
   
     /* ===== ĐỒNG HỒ POMODORO ===== */
+    .gioChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+    .gioChip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      background: var(--nen); border: 1px solid var(--vien); color: var(--chu);
+    }
+    .gioChip button {
+      background: none; border: none; color: var(--phu); cursor: pointer;
+      padding: 0 2px; font-size: 13px; line-height: 1;
+    }
+    .gioChip button:hover { color: #f87171; }
     #pomoWidget {
       position: fixed;
       right: 16px;
@@ -3030,7 +3041,7 @@
       capNhatThanhChuyen();
     }
 
-    function moHocPhan(i) {
+    function moHocPhan(i, tabDich) {
       cheDoSRS = false;
       hienTai = i;
       danhSach = thuVien[i].tu; // chuyển sang học phần được chọn
@@ -3043,11 +3054,17 @@
       khungQuiz.style.display = "none";
       luu();
       hienThi();
-      tabHoc = "hoc";
+      tabHoc = tabDich || "hoc";
       hienManHinh("hoc");
       daDocKhoa = "";
-      tuDocNeuCan();
+      if (tabHoc === "hoc") tuDocNeuCan();
       window.scrollTo({ top: 0, behavior: "smooth" });
+      if (tabHoc === "them") {
+        setTimeout(function () {
+          var oNga = document.getElementById("oNga");
+          if (oNga) oNga.focus();
+        }, 60);
+      }
     }
 
     document.getElementById("taoHP").onclick = function () {
@@ -3055,7 +3072,7 @@
       var goiY = goiYTenHocPhan(mucDich);
       nhapTen("Tạo học phần mới", goiY, function (ten) {
         thuVien.push({ id: taoId(), ten: ten, tu: [], mucId: mucDich, tabId: tabHienTai(), taoLuc: Date.now() });
-        moHocPhan(thuVien.length - 1);
+        moHocPhan(thuVien.length - 1, "them");
       });
     };
 
@@ -5031,14 +5048,30 @@
       <div class="pomoDong">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="checkbox" id="pomoNhacBat" style="width:16px;height:16px;accent-color:var(--timNhat)">
-          <span>Nhắc học hằng ngày</span>
+          <span>Nhắc học (giờ Moscow)</span>
         </label>
-        <input type="time" id="pomoNhacGio" value="20:00" style="width:94px;padding:4px 6px;font-size:13.5px;background:var(--nen);color:var(--chu);border:1.5px solid var(--vien);border-radius:8px">
+        <button type="button" id="pomoPreset5" class="nut" style="padding:4px 8px;font-size:11.5px" title="Đặt nhanh 07:00, 11:00, 15:00, 17:00, 19:00">5 khung (7–19h)</button>
       </div>
-      <div class="pomoDong" style="margin-bottom:0">
-        <span id="pomoTBStat" class="muted" style="font-size:12px"></span>
+      <div id="pomoGioChips" class="gioChips"></div>
+      <div class="pomoDong" style="gap:6px">
+        <input type="time" id="pomoNhacGio" value="07:00" style="width:92px;padding:4px 6px;font-size:13px;background:var(--nen);color:var(--chu);border:1.5px solid var(--vien);border-radius:8px">
+        <button type="button" id="pomoThemGio" class="nut" style="padding:4px 10px;font-size:12.5px">＋ Thêm giờ</button>
         <button type="button" id="pomoThuTB" class="nut" style="padding:4px 9px;font-size:12px">Thử</button>
       </div>
+      <div class="pomoDong" style="margin-bottom:4px">
+        <span id="pomoTBStat" class="muted" style="font-size:12px"></span>
+      </div>
+      <details style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--vienHop)">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--phu)">☁ Push khi tắt app (Cloudflare)</summary>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+          <input type="url" id="pomoWorkerUrl" placeholder="https://nhac-hoc-nga.<ten>.workers.dev" style="width:100%;box-sizing:border-box;padding:5px 8px;font-size:12.5px;background:var(--nen);color:var(--chu);border:1.5px solid var(--vien);border-radius:8px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" id="pomoPushSub" class="nut tim" style="padding:5px 10px;font-size:12px;flex:1">🔗 Kết nối Push</button>
+            <button type="button" id="pomoPushTest" class="nut" style="padding:5px 10px;font-size:12px">⚡ Thử từ xa</button>
+          </div>
+          <span id="pomoPushStat" class="muted" style="font-size:11.5px"></span>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -5062,7 +5095,8 @@
     var POMO_KEY = "pomoNga";
     var NHAC_KEY = "nhacHocNgayCuoi";
     var CHU_KY_DAI = 3;
-    var cfg = { hoc: 20, nghi: 2, nghiDai: 10, nhacBat: false, nhacGio: "20:00" };
+    var MAC_DINH_GIOS = ["07:00", "11:00", "15:00", "17:00", "19:00"];
+    var cfg = { hoc: 20, nghi: 2, nghiDai: 10, nhacBat: false, nhacGios: MAC_DINH_GIOS.slice(), workerUrl: "" };
     try {
       var luuCfg = JSON.parse(localStorage.getItem(POMO_KEY) || "null");
       if (luuCfg) {
@@ -5070,7 +5104,12 @@
         if (luuCfg.nghi >= 1 && luuCfg.nghi <= 60) cfg.nghi = Math.round(luuCfg.nghi);
         if (luuCfg.nghiDai >= 1 && luuCfg.nghiDai <= 90) cfg.nghiDai = Math.round(luuCfg.nghiDai);
         if (typeof luuCfg.nhacBat === "boolean") cfg.nhacBat = luuCfg.nhacBat;
-        if (typeof luuCfg.nhacGio === "string" && /^\d{2}:\d{2}$/.test(luuCfg.nhacGio)) cfg.nhacGio = luuCfg.nhacGio;
+        if (Array.isArray(luuCfg.nhacGios)) {
+          cfg.nhacGios = luuCfg.nhacGios.filter(function (t) { return typeof t === "string" && /^\d{2}:\d{2}$/.test(t); }).sort();
+        } else if (typeof luuCfg.nhacGio === "string" && /^\d{2}:\d{2}$/.test(luuCfg.nhacGio)) {
+          cfg.nhacGios = [luuCfg.nhacGio];
+        }
+        if (typeof luuCfg.workerUrl === "string") cfg.workerUrl = luuCfg.workerUrl.trim().replace(/\/+$/, "");
       }
     } catch (e) {}
 
@@ -5096,8 +5135,15 @@
     var btnQuyenTB = document.getElementById("pomoQuyenTB");
     var cbNhacBat = document.getElementById("pomoNhacBat");
     var inpNhacGio = document.getElementById("pomoNhacGio");
+    var btnThemGio = document.getElementById("pomoThemGio");
+    var btnPreset5 = document.getElementById("pomoPreset5");
+    var gioChips = document.getElementById("pomoGioChips");
     var tbStat = document.getElementById("pomoTBStat");
     var btnThuTB = document.getElementById("pomoThuTB");
+    var inpWorkerUrl = document.getElementById("pomoWorkerUrl");
+    var btnPushSub = document.getElementById("pomoPushSub");
+    var btnPushTest = document.getElementById("pomoPushTest");
+    var pushStat = document.getElementById("pomoPushStat");
 
     var overlay = document.getElementById("pomoNghiOverlay");
     var nghiGio = document.getElementById("pomoNghiGio");
@@ -5112,7 +5158,7 @@
     inpNghi.value = cfg.nghi;
     inpNghiDai.value = cfg.nghiDai;
     cbNhacBat.checked = cfg.nhacBat;
-    inpNhacGio.value = cfg.nhacGio;
+    inpWorkerUrl.value = cfg.workerUrl;
 
     function luuCfgPomo() {
       try { localStorage.setItem(POMO_KEY, JSON.stringify(cfg)); } catch (e) {}
@@ -5173,7 +5219,38 @@
       }
     }
 
+    function veGioChips() {
+      gioChips.innerHTML = "";
+      if (!cfg.nhacGios.length) {
+        var em = document.createElement("span");
+        em.className = "muted";
+        em.style.fontSize = "12px";
+        em.textContent = "Chưa có khung giờ nào";
+        gioChips.appendChild(em);
+        return;
+      }
+      cfg.nhacGios.forEach(function (g) {
+        var chip = document.createElement("span");
+        chip.className = "gioChip";
+        chip.textContent = g + " ";
+        var del = document.createElement("button");
+        del.type = "button";
+        del.textContent = "✕";
+        del.title = "Xóa khung giờ " + g;
+        del.onclick = function () {
+          cfg.nhacGios = cfg.nhacGios.filter(function (x) { return x !== g; });
+          luuCfgPomo();
+          veGioChips();
+          capNhatUIThongBao();
+          dongBoPushWorker(false);
+        };
+        chip.appendChild(del);
+        gioChips.appendChild(chip);
+      });
+    }
+
     function capNhatUIThongBao() {
+      veGioChips();
       if (!hoTroTB()) {
         btnQuyenTB.textContent = "Không hỗ trợ";
         btnQuyenTB.disabled = true;
@@ -5184,7 +5261,9 @@
       if (p === "granted") {
         btnQuyenTB.textContent = "✓ Đã bật";
         btnQuyenTB.className = "nut";
-        tbStat.textContent = cfg.nhacBat ? ("Nhắc học lúc " + cfg.nhacGio) : "Thông báo Pomodoro sẵn sàng";
+        tbStat.textContent = cfg.nhacBat
+          ? (cfg.nhacGios.length ? ("Đang bật " + cfg.nhacGios.length + " khung giờ Moscow") : "Chưa chọn khung giờ nào")
+          : "Thông báo Pomodoro sẵn sàng";
       } else if (p === "denied") {
         btnQuyenTB.textContent = "Đã bị chặn";
         btnQuyenTB.className = "nut nguy";
@@ -5194,6 +5273,62 @@
         btnQuyenTB.className = "nut tim";
         tbStat.textContent = "Cần cấp quyền để hiện thông báo nổi";
       }
+    }
+
+    function b64uToUint8(b64u) {
+      var pad = "=".repeat((4 - (b64u.length % 4)) % 4);
+      var bin = atob((b64u + pad).replace(/-/g, "+").replace(/_/g, "/"));
+      var out = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function dongBoPushWorker(taoMoi) {
+      var wUrl = (cfg.workerUrl || "").trim().replace(/\/+$/, "");
+      if (!wUrl || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          if (sub) return sub;
+          if (!taoMoi) return null;
+          return fetch(wUrl + "/vapid-public-key").then(function (r) { return r.json(); }).then(function (d) {
+            if (!d || !d.publicKey) throw new Error(d && d.error ? d.error : "Thiếu VAPID public key");
+            return reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: b64uToUint8(d.publicKey)
+            });
+          });
+        });
+      }).then(function (sub) {
+        if (!sub) return null;
+        return fetch(wUrl + "/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: sub.toJSON(), times: cfg.nhacGios, enabled: cfg.nhacBat })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (res && res.ok) {
+            pushStat.textContent = "✓ Đã đồng bộ " + (res.times ? res.times.length : 0) + " khung giờ (giờ Moscow)";
+          } else {
+            pushStat.textContent = "Lỗi đồng bộ: " + (res && res.error ? res.error : "không rõ");
+          }
+        });
+      }).catch(function (err) {
+        if (taoMoi) pushStat.textContent = "Lỗi Push: " + (err && err.message ? err.message : err);
+      });
+    }
+
+    function dongBoPomoLenWorker(endMs, tieuDe, noiDung) {
+      var wUrl = (cfg.workerUrl || "").trim().replace(/\/+$/, "");
+      if (!wUrl || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription();
+      }).then(function (sub) {
+        if (!sub) return;
+        return fetch(wUrl + "/pomo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint, endAt: endMs || 0, title: tieuDe || "", body: noiDung || "" })
+        });
+      }).catch(function () {});
     }
 
     function xinQuyenTB(cb) {
@@ -5229,39 +5364,117 @@
       if (cfg.nhacBat && hoTroTB() && Notification.permission === "default") xinQuyenTB();
       capNhatUIThongBao();
       kiemTraNhacHoc();
+      dongBoPushWorker(false);
     };
 
-    inpNhacGio.onchange = function () {
-      if (/^\d{2}:\d{2}$/.test(this.value)) {
-        cfg.nhacGio = this.value;
+    btnThemGio.onclick = function () {
+      var val = inpNhacGio.value;
+      if (!/^\d{2}:\d{2}$/.test(val)) return;
+      if (cfg.nhacGios.indexOf(val) === -1) {
+        cfg.nhacGios.push(val);
+        cfg.nhacGios.sort();
         luuCfgPomo();
         capNhatUIThongBao();
+        dongBoPushWorker(false);
       }
     };
 
-    function ngayHomNay() {
-      var d = new Date();
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    btnPreset5.onclick = function () {
+      cfg.nhacGios = MAC_DINH_GIOS.slice();
+      cfg.nhacBat = true;
+      cbNhacBat.checked = true;
+      luuCfgPomo();
+      if (hoTroTB() && Notification.permission === "default") xinQuyenTB();
+      capNhatUIThongBao();
+      dongBoPushWorker(false);
+    };
+
+    inpWorkerUrl.onchange = function () {
+      cfg.workerUrl = this.value.trim().replace(/\/+$/, "");
+      this.value = cfg.workerUrl;
+      luuCfgPomo();
+    };
+
+    btnPushSub.onclick = function () {
+      cfg.workerUrl = inpWorkerUrl.value.trim().replace(/\/+$/, "");
+      luuCfgPomo();
+      if (!cfg.workerUrl) { pushStat.textContent = "Hãy dán URL Cloudflare Worker trước"; return; }
+      xinQuyenTB(function (ok) {
+        if (!ok) { pushStat.textContent = "Cần cấp quyền thông báo trước"; return; }
+        pushStat.textContent = "Đang kết nối...";
+        dongBoPushWorker(true);
+      });
+    };
+
+    btnPushTest.onclick = function () {
+      var wUrl = inpWorkerUrl.value.trim().replace(/\/+$/, "");
+      if (!wUrl) { pushStat.textContent = "Hãy dán URL Cloudflare Worker trước"; return; }
+      navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription();
+      }).then(function (sub) {
+        if (!sub) { pushStat.textContent = "Hãy bấm «Kết nối Push» trước"; return null; }
+        pushStat.textContent = "Đang gửi thử từ Cloudflare...";
+        return fetch(wUrl + "/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: sub.toJSON() })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          pushStat.textContent = d && d.ok ? "✓ Đã gửi! Kiểm tra thông báo trên máy." : ("Lỗi gửi (" + (d && d.status ? d.status : "?") + ")");
+        });
+      }).catch(function (err) {
+        pushStat.textContent = "Lỗi: " + (err && err.message ? err.message : err);
+      });
+    };
+
+    function moscowNow() {
+      try {
+        var fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", hour12: false
+        }).formatToParts(new Date());
+        var m = {};
+        fmt.forEach(function (p) { m[p.type] = p.value; });
+        var hh = m.hour === "24" ? "00" : m.hour;
+        return { date: m.year + "-" + m.month + "-" + m.day, min: parseInt(hh, 10) * 60 + parseInt(m.minute, 10), hhmm: hh + ":" + m.minute };
+      } catch (e) {
+        var d = new Date();
+        return {
+          date: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"),
+          min: d.getHours() * 60 + d.getMinutes(),
+          hhmm: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
+        };
+      }
     }
 
     function kiemTraNhacHoc() {
-      if (!cfg.nhacBat || !hoTroTB() || Notification.permission !== "granted") return;
-      var hn = ngayHomNay();
-      try { if (localStorage.getItem(NHAC_KEY) === hn) return; } catch (e) {}
-      var parts = cfg.nhacGio.split(":");
-      var gioHen = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-      var d = new Date();
-      var gioNay = d.getHours() * 60 + d.getMinutes();
-      if (gioNay < gioHen) return;
+      if (!cfg.nhacBat || !cfg.nhacGios.length || !hoTroTB() || Notification.permission !== "granted") return;
+      var now = moscowNow();
+      var daGui = {};
+      try {
+        var raw = JSON.parse(localStorage.getItem(NHAC_KEY) || "null");
+        if (raw && raw.date === now.date && Array.isArray(raw.slots)) {
+          raw.slots.forEach(function (s) { daGui[s] = true; });
+        }
+      } catch (e) {}
+
+      var mocDen = null;
+      cfg.nhacGios.forEach(function (g) {
+        if (daGui[g]) return;
+        var p = g.split(":");
+        var m = parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+        if (now.min >= m && now.min <= m + 20) mocDen = g;
+      });
+      if (!mocDen) return;
 
       var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
-      if (info && info.den === 0 && info.bietHomNay >= info.mucTieu) return; // đã hoàn thành hết hôm nay
+      if (info && info.den === 0 && info.bietHomNay >= info.mucTieu) return;
 
       var body = info
-        ? ("Bạn còn " + info.den + " từ đến hạn ôn (hôm nay đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ). Vào học ngay nhé!")
-        : "Đến giờ ôn tập từ vựng tiếng Nga hôm nay rồi!";
-      if (banThongBaoNoi("🧠 Nhắc học tiếng Nga", body, "nhac-hoc-ngay")) {
-        try { localStorage.setItem(NHAC_KEY, hn); } catch (e) {}
+        ? ("Khung " + mocDen + " (Moscow): còn " + info.den + " từ đến hạn ôn (hôm nay đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ).")
+        : ("Đến khung giờ " + mocDen + " (giờ Moscow) — vào ôn từ vựng tiếng Nga nhé!");
+      if (banThongBaoNoi("🧠 Nhắc học tiếng Nga", body, "nhac-hoc-" + mocDen)) {
+        daGui[mocDen] = true;
+        try { localStorage.setItem(NHAC_KEY, JSON.stringify({ date: now.date, slots: Object.keys(daGui) })); } catch (e) {}
       }
     }
     setInterval(kiemTraNhacHoc, 30000);
@@ -5349,6 +5562,7 @@
       if (tuDau || conLai <= 0) conLai = cfg.hoc * 60;
       state = "focus";
       endAt = Date.now() + conLai * 1000;
+      dongBoPomoLenWorker(endAt, "🍅 Hết phiên Pomodoro!", "Đến giờ nghỉ ngơi rồi — quay lại app để bắt đầu nghỉ nhé!");
       veUI();
       timer = setInterval(nhip, 250);
     }
@@ -5414,6 +5628,7 @@
         dungTimer();
         conLai = Math.max(1, Math.ceil((endAt - Date.now()) / 1000));
         state = "paused";
+        dongBoPomoLenWorker(0);
         veUI();
       } else {
         batDauHoc(state === "idle");
@@ -5427,6 +5642,7 @@
       chuKy = 0;
       dangNghiDai = false;
       conLai = cfg.hoc * 60;
+      dongBoPomoLenWorker(0);
       veUI();
     };
 

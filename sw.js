@@ -1,5 +1,5 @@
 // Bản lưu offline. Khi sửa app, đổi số phiên bản để máy tải lại bản mới.
-var CACHE = "flashcard-nga-v22";
+var CACHE = "flashcard-nga-v23";
 var FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -36,4 +36,24 @@ self.addEventListener("notificationclick", function (e) {
       if (self.clients.openWindow) return self.clients.openWindow("./");
     })
   );
+});
+
+// Nhận thông báo đẩy (Web Push) ngay cả khi ứng dụng đã đóng
+self.addEventListener("push", function (e) {
+  var data = {};
+  if (e.data) {
+    try { data = e.data.json(); }
+    catch (err) { data = { body: e.data.text() }; }
+  }
+  var title = data.title || "🧠 Nhắc học tiếng Nga";
+  var opts = {
+    body: data.body || "Đến giờ ôn tập từ vựng tiếng Nga rồi!",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    vibrate: [180, 90, 180],
+    tag: data.tag || "nhac-hoc-push",
+    renotify: true,
+    data: { url: data.url || "./" }
+  };
+  e.waitUntil(self.registration.showNotification(title, opts));
 });
