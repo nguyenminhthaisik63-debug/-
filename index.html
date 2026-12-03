@@ -2403,8 +2403,36 @@
     // ===== PHÁT ÂM tiếng Nga =====
     // Đọc một từ tiếng Nga. Trả về false nếu trình duyệt không hỗ trợ.
     function docNga(chu) {
-      if (!chu || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return false;
-      var doc = new SpeechSynthesisUtterance(chu);
+      if (!chu) return false;
+      var chuSach = String(chu).replace(/\u0301/g, "").trim();
+      if (!chuSach) return false;
+      var capTts = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+        && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
+        ? window.Capacitor.Plugins.TextToSpeech : null;
+      if (capTts) {
+        var toc = Number(tocDoDoc) || 0.85;
+        capTts.stop().catch(function () {}).then(function () {
+          return capTts.speak({
+            text: chuSach,
+            lang: "ru-RU",
+            rate: toc,
+            pitch: 1.0,
+            volume: 1.0,
+            category: "ambient"
+          });
+        }).catch(function () {
+          return capTts.speak({
+            text: chuSach,
+            lang: "ru",
+            rate: toc,
+            pitch: 1.0,
+            volume: 1.0
+          });
+        }).catch(function () {});
+        return true;
+      }
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return false;
+      var doc = new SpeechSynthesisUtterance(chuSach);
       doc.lang = "ru-RU";
       doc.rate = tocDoDoc; // 👈 SỬA THÀNH BIẾN TỐC ĐỘ TÙY CHỈNH
       speechSynthesis.cancel();
@@ -5170,22 +5198,38 @@
       return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
     }
 
-    function keuChuong(kieu) {
+    var pomoAudioCtx = null;
+    function moKhoaAmThanh() {
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        var ctx = new AC();
-        var nots = kieu === "nghi" ? [523.25, 659.25, 783.99] : [659.25, 783.99, 1046.5];
-        nots.forEach(function (f, i) {
-          var o = ctx.createOscillator(), g = ctx.createGain();
-          o.type = "sine"; o.frequency.value = f;
-          g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
-          g.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + i * 0.16 + 0.03);
-          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.35);
-          o.connect(g); g.connect(ctx.destination);
-          o.start(ctx.currentTime + i * 0.16);
-          o.stop(ctx.currentTime + i * 0.16 + 0.38);
-        });
+        if (!AC) return null;
+        if (!pomoAudioCtx) pomoAudioCtx = new AC();
+        if (pomoAudioCtx.state === "suspended") pomoAudioCtx.resume().catch(function () {});
+        return pomoAudioCtx;
+      } catch (e) { return null; }
+    }
+    document.addEventListener("pointerdown", moKhoaAmThanh, { passive: true });
+    document.addEventListener("touchstart", moKhoaAmThanh, { passive: true });
+
+    function keuChuong(kieu) {
+      try {
+        var ctx = moKhoaAmThanh();
+        if (!ctx) return;
+        var phat = function () {
+          var nots = kieu === "nghi" ? [523.25, 659.25, 783.99] : [659.25, 783.99, 1046.5];
+          nots.forEach(function (f, i) {
+            var o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = "sine"; o.frequency.value = f;
+            g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
+            g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + i * 0.16 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.35);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(ctx.currentTime + i * 0.16);
+            o.stop(ctx.currentTime + i * 0.16 + 0.38);
+          });
+        };
+        if (ctx.state === "suspended") ctx.resume().then(phat).catch(function () {});
+        else phat();
       } catch (e) {}
     }
 
