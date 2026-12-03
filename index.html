@@ -4981,7 +4981,7 @@
     });
 
     // Cho phép dùng khi không có mạng (chỉ chạy khi mở từ địa chỉ web thật, ví dụ GitHub Pages)
-    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
       window.addEventListener("load", function () {
         try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (loi) {}
       });
@@ -5189,10 +5189,85 @@
       } catch (e) {}
     }
 
-    // ===== THÔNG BÁO NỔI (Web Notification + Service Worker) =====
-    function hoTroTB() { return typeof Notification !== "undefined"; }
+    // ===== THÔNG BÁO NỔI (Android Native LocalNotifications + Web Notification) =====
+    var CAP_CHANNEL = "the_nga_nhac_hoc";
+    var capPerm = "prompt"; // granted | denied | prompt
+
+    function laAppNative() {
+      return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    }
+    function layCapLN() {
+      return laAppNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications
+        ? window.Capacitor.Plugins.LocalNotifications : null;
+    }
+    function hoTroTB() { return !!layCapLN() || typeof Notification !== "undefined"; }
+
+    function khoiTaoKenhNative() {
+      var ln = layCapLN();
+      if (!ln) return;
+      if (typeof ln.createChannel === "function") {
+        ln.createChannel({
+          id: CAP_CHANNEL,
+          name: "Nhắc học tiếng Nga & Pomodoro",
+          description: "Thông báo nhắc ôn từ vựng theo khung giờ và hết giờ Pomodoro",
+          importance: 5,
+          visibility: 1,
+          vibration: true
+        }).catch(function () {});
+      }
+      if (typeof ln.checkPermissions === "function") {
+        ln.checkPermissions().then(function (r) {
+          capPerm = (r && r.display) ? r.display : "prompt";
+          capNhatUIThongBao();
+          if (capPerm === "granted") dongBoLichNative();
+        }).catch(function () {});
+      }
+    }
+
+    function dongBoLichNative() {
+      var ln = layCapLN();
+      if (!ln || capPerm !== "granted") return;
+      ln.getPending().then(function (res) {
+        var huy = (res && res.notifications ? res.notifications : [])
+          .filter(function (n) { return n.id >= 1000 && n.id < 2000; })
+          .map(function (n) { return { id: n.id }; });
+        return huy.length ? ln.cancel({ notifications: huy }) : null;
+      }).then(function () {
+        if (!cfg.nhacBat || !cfg.nhacGios.length) return null;
+        var list = cfg.nhacGios.map(function (g, idx) {
+          var p = g.split(":");
+          return {
+            id: 1001 + idx,
+            title: "🧠 Nhắc học tiếng Nga",
+            body: "Đã đến khung giờ " + g + ". Vào ôn vài thẻ từ vựng ngay nhé!",
+            channelId: CAP_CHANNEL,
+            schedule: { on: { hour: parseInt(p[0], 10), minute: parseInt(p[1], 10) }, allowWhileIdle: true }
+          };
+        });
+        return ln.schedule({ notifications: list });
+      }).then(function () {
+        if (pushStat) pushStat.textContent = cfg.nhacBat
+          ? ("✓ Đã hẹn " + cfg.nhacGios.length + " khung giờ trên Android (báo cả khi tắt app)")
+          : "Đã tắt lịch nhắc trên Android";
+      }).catch(function () {});
+    }
 
     function banThongBaoNoi(tieuDe, noiDung, tag) {
+      var ln = layCapLN();
+      if (ln) {
+        if (capPerm !== "granted") return false;
+        var id = 3000 + (Math.floor(Math.random() * 50000));
+        ln.schedule({
+          notifications: [{
+            id: id,
+            title: tieuDe,
+            body: noiDung,
+            channelId: CAP_CHANNEL,
+            schedule: { at: new Date(Date.now() + 250), allowWhileIdle: true }
+          }]
+        }).catch(function () {});
+        return true;
+      }
       if (!hoTroTB() || Notification.permission !== "granted") return false;
       var opts = {
         body: noiDung,
@@ -5242,6 +5317,7 @@
           luuCfgPomo();
           veGioChips();
           capNhatUIThongBao();
+          dongBoLichNative();
           dongBoPushWorker(false);
         };
         chip.appendChild(del);
@@ -5251,6 +5327,30 @@
 
     function capNhatUIThongBao() {
       veGioChips();
+      if (layCapLN()) {
+        if (capPerm === "granted") {
+          btnQuyenTB.textContent = "✓ Đã bật (App)";
+          btnQuyenTB.className = "nut";
+          tbStat.textContent = cfg.nhacBat
+            ? ("App Android đang hẹn " + cfg.nhacGios.length + " khung giờ")
+            : "Thông báo Pomodoro trên Android sẵn sàng";
+        } else if (capPerm === "denied") {
+          btnQuyenTB.textContent = "Đã bị chặn";
+          btnQuyenTB.className = "nut nguy";
+          tbStat.textContent = "Mở Cài đặt Android → Ứng dụng → Thẻ Nga để bật";
+        } else {
+          btnQuyenTB.textContent = "Bật thông báo";
+          btnQuyenTB.className = "nut tim";
+          tbStat.textContent = "Bấm để cấp quyền thông báo cho app Android";
+        }
+        if (inpWorkerUrl && inpWorkerUrl.parentNode) {
+          inpWorkerUrl.style.display = "none";
+          btnPushSub.style.display = "none";
+          btnPushTest.style.display = "none";
+          if (!pushStat.textContent) pushStat.textContent = "✓ Đang chạy app Android: thông báo tự nổ ngay trên máy, không cần Cloudflare.";
+        }
+        return;
+      }
       if (!hoTroTB()) {
         btnQuyenTB.textContent = "Không hỗ trợ";
         btnQuyenTB.disabled = true;
@@ -5284,6 +5384,7 @@
     }
 
     function dongBoPushWorker(taoMoi) {
+      if (layCapLN()) return;
       var wUrl = (cfg.workerUrl || "").trim().replace(/\/+$/, "");
       if (!wUrl || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
       navigator.serviceWorker.ready.then(function (reg) {
@@ -5317,6 +5418,22 @@
     }
 
     function dongBoPomoLenWorker(endMs, tieuDe, noiDung) {
+      var ln = layCapLN();
+      if (ln) {
+        ln.cancel({ notifications: [{ id: 2001 }] }).catch(function () {});
+        if (endMs && endMs > Date.now() && capPerm === "granted") {
+          ln.schedule({
+            notifications: [{
+              id: 2001,
+              title: tieuDe || "🍅 Hết phiên Pomodoro!",
+              body: noiDung || "Đến giờ nghỉ ngơi rồi — quay lại app nhé!",
+              channelId: CAP_CHANNEL,
+              schedule: { at: new Date(endMs), allowWhileIdle: true }
+            }]
+          }).catch(function () {});
+        }
+        return;
+      }
       var wUrl = (cfg.workerUrl || "").trim().replace(/\/+$/, "");
       if (!wUrl || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
       navigator.serviceWorker.ready.then(function (reg) {
@@ -5332,6 +5449,16 @@
     }
 
     function xinQuyenTB(cb) {
+      var ln = layCapLN();
+      if (ln) {
+        ln.requestPermissions().then(function (res) {
+          capPerm = (res && res.display) ? res.display : "denied";
+          capNhatUIThongBao();
+          if (capPerm === "granted") dongBoLichNative();
+          if (cb) cb(capPerm === "granted");
+        }).catch(function () { capNhatUIThongBao(); if (cb) cb(false); });
+        return;
+      }
       if (!hoTroTB()) return;
       if (Notification.permission === "granted") { capNhatUIThongBao(); if (cb) cb(true); return; }
       if (Notification.permission === "denied") { capNhatUIThongBao(); if (cb) cb(false); return; }
@@ -5361,7 +5488,11 @@
     cbNhacBat.onchange = function () {
       cfg.nhacBat = cbNhacBat.checked;
       luuCfgPomo();
-      if (cfg.nhacBat && hoTroTB() && Notification.permission === "default") xinQuyenTB();
+      if (cfg.nhacBat && ((layCapLN() && capPerm !== "granted") || (!layCapLN() && hoTroTB() && Notification.permission === "default"))) {
+        xinQuyenTB();
+      } else {
+        dongBoLichNative();
+      }
       capNhatUIThongBao();
       kiemTraNhacHoc();
       dongBoPushWorker(false);
@@ -5375,6 +5506,7 @@
         cfg.nhacGios.sort();
         luuCfgPomo();
         capNhatUIThongBao();
+        dongBoLichNative();
         dongBoPushWorker(false);
       }
     };
@@ -5384,7 +5516,11 @@
       cfg.nhacBat = true;
       cbNhacBat.checked = true;
       luuCfgPomo();
-      if (hoTroTB() && Notification.permission === "default") xinQuyenTB();
+      if ((layCapLN() && capPerm !== "granted") || (!layCapLN() && hoTroTB() && Notification.permission === "default")) {
+        xinQuyenTB();
+      } else {
+        dongBoLichNative();
+      }
       capNhatUIThongBao();
       dongBoPushWorker(false);
     };
@@ -5425,6 +5561,8 @@
         pushStat.textContent = "Lỗi: " + (err && err.message ? err.message : err);
       });
     };
+
+    khoiTaoKenhNative();
 
     function moscowNow() {
       try {

@@ -1,0 +1,13 @@
+{
+  "appId": "com.thenga.flashcard",
+  "appName": "Thẻ Nga",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#7c3aed"
+    }
+  }
+}
