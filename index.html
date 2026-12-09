@@ -1455,10 +1455,29 @@
       veThongKe();
     }
     window._ghiPhienPomo = ghiPomo;
-    window._thongTinNhacHoc = function () {
-      var p = phienSRS();
-      var o = thongKe.ngay[khoaNgay(new Date())];
-      return { den: p.den, moiChon: p.moiChon, tongCanOn: p.list.length, bietHomNay: o ? o.biet : 0, mucTieu: thongKe.mucTieu };
+    window._thongTinNhacHoc = function (mocMs) {
+      var bay = (typeof mocMs === "number" && mocMs > 0) ? mocMs : Date.now();
+      var dMoc = new Date(bay);
+      dMoc.setHours(0, 0, 0, 0);
+      var dauNgayMoc = dMoc.getTime();
+      var laHomNay = (dauNgayMoc === srsNgay(0));
+      var den = 0, moi = [], moiHomNay = 0;
+      thuVien.forEach(function (hp) {
+        hp.tu.forEach(function (t) {
+          if (t.han) {
+            if (t.han <= bay) den++;
+            if (laHomNay && t.dau && t.dau >= dauNgayMoc) moiHomNay++;
+          } else {
+            moi.push(t);
+          }
+        });
+      });
+      var denChon = Math.min(den, SRS_TOI_DA);
+      var conTrong = Math.max(0, SRS_TOI_DA - denChon);
+      var moiCon = Math.max(0, thongKe.moi - moiHomNay);
+      var moiChon = Math.min(moi.length, moiCon, conTrong);
+      var o = thongKe.ngay[khoaNgay(new Date(bay))];
+      return { den: den, moiChon: moiChon, tongCanOn: den + moiChon, bietHomNay: o ? o.biet : 0, mucTieu: thongKe.mucTieu };
     };
 
     function coHoc(d) { var o = thongKe.ngay[khoaNgay(d)]; return !!o && o.biet > 0; }
@@ -1840,6 +1859,7 @@
       if (JSON.stringify({ thuVien: thuVien, thuMuc: thuMuc, thongKe: thongKe, thungRac: thungRac }) !== dauVanCu) { suaLuc = Math.max(Date.now(), suaLuc + 1); dbHenDay(); }
       dbGhiLocal();
       veThuVien();
+      if (typeof window._capNhatLichThongBao === "function") window._capNhatLichThongBao();
     }
 
     // ===== TRẠNG THÁI HỌC =====
@@ -5268,6 +5288,62 @@
       }
     }
 
+    function taoNoiDungNhacHoc(mocMs, khungGio) {
+      var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc(mocMs) : null;
+      if (!info) {
+        return khungGio
+          ? ("Khung " + khungGio + " (Moscow): kiểm tra số từ chưa ôn hôm nay nhé!")
+          : "Vào kiểm tra số từ chưa ôn hôm nay nhé!";
+      }
+      var tienTo = khungGio ? ("Khung " + khungGio + " (Moscow) · ") : "";
+      var phanChinh = "Hôm nay còn " + info.den + " từ chưa ôn";
+      if (info.moiChon > 0) {
+        phanChinh += " (+ " + info.moiChon + " từ mới)";
+      }
+      var phanTienDo = (info.den === 0 && info.moiChon === 0)
+        ? " — đã hoàn thành hết hôm nay! 🎉"
+        : (" · Đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ.");
+      return tienTo + phanChinh + phanTienDo;
+    }
+
+    function moscowSlotEpochs(nhacGios, soNgay) {
+      var now = new Date();
+      var nowMs = now.getTime();
+      var y, m, d, offsetMs;
+      try {
+        var fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+        }).formatToParts(now);
+        var mp = {};
+        fmt.forEach(function (p) { mp[p.type] = p.value; });
+        var hhNow = mp.hour === "24" ? 0 : parseInt(mp.hour, 10);
+        y = parseInt(mp.year, 10);
+        m = parseInt(mp.month, 10);
+        d = parseInt(mp.day, 10);
+        var mskAsUtc = Date.UTC(y, m - 1, d, hhNow, parseInt(mp.minute, 10), parseInt(mp.second, 10));
+        offsetMs = mskAsUtc - nowMs;
+      } catch (e) {
+        y = now.getFullYear();
+        m = now.getMonth() + 1;
+        d = now.getDate();
+        offsetMs = -now.getTimezoneOffset() * 60000;
+      }
+      var out = [];
+      for (var day = 0; day < soNgay; day++) {
+        for (var i = 0; i < nhacGios.length; i++) {
+          var g = nhacGios[i];
+          var parts = g.split(":");
+          var ts = Date.UTC(y, m - 1, d + day, parseInt(parts[0], 10), parseInt(parts[1], 10), 0) - offsetMs;
+          if (ts > nowMs + 2000) {
+            out.push({ ts: ts, gio: g });
+          }
+        }
+      }
+      out.sort(function (a, b) { return a.ts - b.ts; });
+      return out.slice(0, 60);
+    }
+
     function dongBoLichNative() {
       var ln = layCapLN();
       if (!ln || capPerm !== "granted") return;
@@ -5278,20 +5354,23 @@
         return huy.length ? ln.cancel({ notifications: huy }) : null;
       }).then(function () {
         if (!cfg.nhacBat || !cfg.nhacGios.length) return null;
-        var list = cfg.nhacGios.map(function (g, idx) {
-          var p = g.split(":");
+        var slots = moscowSlotEpochs(cfg.nhacGios, 7);
+        if (!slots.length) return null;
+        var list = slots.map(function (s, idx) {
           return {
             id: 1001 + idx,
             title: "🧠 Nhắc học tiếng Nga",
-            body: "Đã đến khung giờ " + g + ". Vào ôn vài thẻ từ vựng ngay nhé!",
+            body: taoNoiDungNhacHoc(s.ts, s.gio),
             channelId: CAP_CHANNEL,
-            schedule: { on: { hour: parseInt(p[0], 10), minute: parseInt(p[1], 10) }, allowWhileIdle: true }
+            schedule: { at: new Date(s.ts), allowWhileIdle: true }
           };
         });
         return ln.schedule({ notifications: list });
       }).then(function () {
+        var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
+        var demTxt = info ? (" · Hôm nay còn " + info.den + " từ chưa ôn") : "";
         if (pushStat) pushStat.textContent = cfg.nhacBat
-          ? ("✓ Đã hẹn " + cfg.nhacGios.length + " khung giờ trên Android (báo cả khi tắt app)")
+          ? ("✓ Đã hẹn " + cfg.nhacGios.length + " khung giờ trên Android" + demTxt)
           : "Đã tắt lịch nhắc trên Android";
       }).catch(function () {});
     }
@@ -5448,7 +5527,7 @@
         return fetch(wUrl + "/subscribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ subscription: sub.toJSON(), times: cfg.nhacGios, enabled: cfg.nhacBat })
+          body: JSON.stringify({ subscription: sub.toJSON(), times: cfg.nhacGios, enabled: cfg.nhacBat, dueCount: (typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc().den : null), body: taoNoiDungNhacHoc(Date.now()) })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (res && res.ok) {
             pushStat.textContent = "✓ Đã đồng bộ " + (res.times ? res.times.length : 0) + " khung giờ (giờ Moscow)";
@@ -5514,18 +5593,14 @@
 
     btnQuyenTB.onclick = function () {
       xinQuyenTB(function (ok) {
-        if (ok) banThongBaoNoi("🔔 Đã bật thông báo nổi!", "Pomodoro và nhắc học tiếng Nga sẽ báo trên thiết bị của bạn.", "pomo-test");
+        if (ok) banThongBaoNoi("🔔 Đã bật thông báo nổi!", taoNoiDungNhacHoc(Date.now()), "pomo-test");
       });
     };
 
     btnThuTB.onclick = function () {
       xinQuyenTB(function (ok) {
         if (!ok) return;
-        var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
-        var nd = info
-          ? ("Hôm nay còn " + info.den + " từ đến hạn ôn · đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ.")
-          : "Thông báo nổi hoạt động bình thường!";
-        banThongBaoNoi("🍅 Thẻ từ vựng tiếng Nga", nd, "pomo-test");
+        banThongBaoNoi("🧠 Nhắc học tiếng Nga", taoNoiDungNhacHoc(Date.now()), "pomo-test");
       });
     };
 
@@ -5648,19 +5723,30 @@
       });
       if (!mocDen) return;
 
-      var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
-      if (info && info.den === 0 && info.bietHomNay >= info.mucTieu) return;
-
-      var body = info
-        ? ("Khung " + mocDen + " (Moscow): còn " + info.den + " từ đến hạn ôn (hôm nay đã biết " + info.bietHomNay + "/" + info.mucTieu + " từ).")
-        : ("Đến khung giờ " + mocDen + " (giờ Moscow) — vào ôn từ vựng tiếng Nga nhé!");
+      var body = taoNoiDungNhacHoc(Date.now(), mocDen);
       if (banThongBaoNoi("🧠 Nhắc học tiếng Nga", body, "nhac-hoc-" + mocDen)) {
         daGui[mocDen] = true;
         try { localStorage.setItem(NHAC_KEY, JSON.stringify({ date: now.date, slots: Object.keys(daGui) })); } catch (e) {}
       }
     }
+
+    var _timerDongBoTB = null;
+    window._capNhatLichThongBao = function () {
+      if (_timerDongBoTB) clearTimeout(_timerDongBoTB);
+      _timerDongBoTB = setTimeout(function () {
+        capNhatUIThongBao();
+        dongBoLichNative();
+        dongBoPushWorker(false);
+      }, 700);
+    };
+
     setInterval(kiemTraNhacHoc, 30000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) kiemTraNhacHoc(); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        kiemTraNhacHoc();
+        window._capNhatLichThongBao();
+      }
+    });
 
     function veNutNhanh() {
       document.querySelectorAll("#pomoNhanhHoc button").forEach(function (b) {
@@ -5729,10 +5815,12 @@
       conLai = tongNghi;
       endAt = Date.now() + tongNghi * 1000;
       keuChuong("nghi");
+      var _pInfo = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
+      var _pDuoi = _pInfo ? (" · Hôm nay còn " + _pInfo.den + " từ chưa ôn.") : "";
       if (dangNghiDai) {
-        banThongBaoNoi("🌴 Nghỉ dài " + cfg.nghiDai + " phút!", "Bạn đã xong 3 phiên Pomodoro liên tiếp. Nghỉ ngơi sâu nhé!", "pomo-break");
+        banThongBaoNoi("🌴 Nghỉ dài " + cfg.nghiDai + " phút!", "Bạn đã xong 3 phiên Pomodoro liên tiếp. Nghỉ ngơi sâu nhé!" + _pDuoi, "pomo-break");
       } else {
-        banThongBaoNoi("☕ Nghỉ ngắn " + cfg.nghi + " phút (phiên " + chuKy + "/3)", "Tạm dừng học và thả lỏng mắt nhé!", "pomo-break");
+        banThongBaoNoi("☕ Nghỉ ngắn " + cfg.nghi + " phút (phiên " + chuKy + "/3)", "Tạm dừng học và thả lỏng mắt nhé!" + _pDuoi, "pomo-break");
       }
       veUI();
       timer = setInterval(nhip, 250);
@@ -5763,7 +5851,7 @@
           state = "breakDone";
           conLai = 0;
           keuChuong("xong");
-          banThongBaoNoi("✨ Hết giờ nghỉ!", "Sẵn sàng vào phiên học " + cfg.hoc + " phút tiếp theo nhé!", "pomo-done");
+          var _dInfo = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null; banThongBaoNoi("✨ Hết giờ nghỉ!", "Sẵn sàng vào phiên học " + cfg.hoc + " phút tiếp theo nhé!" + (_dInfo ? (" · Hôm nay còn " + _dInfo.den + " từ chưa ôn.") : ""), "pomo-done");
           veUI();
         }
       }
