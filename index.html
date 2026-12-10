@@ -78,12 +78,23 @@
       color: var(--timNhat);
       user-select: none;
     }
-    .capThe.cap0 {
-      background: var(--hover2);
-      border-color: var(--vien);
-      color: var(--phu);
-      opacity: .75;
-    }
+    /* Màu nhẹ theo cấp bậc (0: xám -> 1: xanh dương -> 4: xanh ngọc -> 7: vàng/xanh ngọc) */
+    .capMau.cap0 { background: var(--hover2); border-color: var(--vien); color: var(--phu); opacity: .78; }
+    .capMau.cap1 { background: rgba(56, 189, 248, .15); border-color: rgba(56, 189, 248, .45); color: #38bdf8; }
+    .capMau.cap2 { background: rgba(96, 165, 250, .16); border-color: rgba(96, 165, 250, .48); color: #60a5fa; }
+    .capMau.cap3 { background: rgba(34, 211, 238, .16); border-color: rgba(34, 211, 238, .48); color: #22d3ee; }
+    .capMau.cap4 { background: rgba(45, 212, 191, .16); border-color: rgba(45, 212, 191, .48); color: #2dd4bf; }
+    .capMau.cap5 { background: rgba(52, 211, 153, .17); border-color: rgba(52, 211, 153, .50); color: #34d399; }
+    .capMau.cap6 { background: rgba(251, 191, 36, .16); border-color: rgba(251, 191, 36, .52); color: #fbbf24; }
+    .capMau.cap7 { background: linear-gradient(135deg, rgba(250, 204, 21, .22), rgba(16, 185, 129, .22)); border-color: rgba(250, 204, 21, .60); color: #fde047; }
+    :root[data-theme="light"] .capMau.cap1 { background: rgba(2, 132, 199, .10); border-color: rgba(2, 132, 199, .38); color: #0369a1; }
+    :root[data-theme="light"] .capMau.cap2 { background: rgba(37, 99, 235, .10); border-color: rgba(37, 99, 235, .38); color: #1d4ed8; }
+    :root[data-theme="light"] .capMau.cap3 { background: rgba(8, 145, 178, .11); border-color: rgba(8, 145, 178, .40); color: #0e7490; }
+    :root[data-theme="light"] .capMau.cap4 { background: rgba(13, 148, 136, .11); border-color: rgba(13, 148, 136, .40); color: #0f766e; }
+    :root[data-theme="light"] .capMau.cap5 { background: rgba(5, 150, 105, .11); border-color: rgba(5, 150, 105, .42); color: #047857; }
+    :root[data-theme="light"] .capMau.cap6 { background: rgba(217, 119, 6, .12); border-color: rgba(217, 119, 6, .42); color: #b45309; }
+    :root[data-theme="light"] .capMau.cap7 { background: linear-gradient(135deg, rgba(245, 158, 11, .18), rgba(16, 185, 129, .18)); border-color: rgba(217, 119, 6, .52); color: #92400e; }
+
     .capThe[hidden] { display: none !important; }
     #khuHoc.zenMode .capThe {
       position: absolute;
@@ -94,7 +105,83 @@
       height: 22px;
       padding: 0 7px;
       font-size: 12px;
-      opacity: .78;
+      opacity: .84;
+    }
+
+    /* Thẻ tóm tắt số lượng từ theo cấp bậc (Cấp 1–7) ở màn hình Thư viện */
+    .capTomTat {
+      margin-top: 10px;
+      background: var(--hop);
+      border: 1px solid var(--vienHop);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+    }
+    .capTomTatDau {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--phu);
+    }
+    .capTomTatDau b { color: var(--chu); font-weight: 700; }
+    .capTomTatLuoi {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (max-width: 520px) {
+      .capTomTatLuoi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .capO {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font: inherit;
+    }
+    .capO:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .capO b { font-size: 17px; line-height: 1.15; }
+    .capO span { font-size: 11px; opacity: .9; white-space: nowrap; }
+
+    /* Thanh chọn lọc «Học theo cấp bậc» ngay trong màn hình học */
+    .locCapHoc {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 10px 0 4px;
+      padding: 8px 10px;
+      background: var(--hop);
+      border: 1px solid var(--vienHop);
+      border-radius: 14px;
+    }
+    .locCapHoc[hidden] { display: none !important; }
+    #khuHoc.zenMode .locCapHoc { display: none !important; }
+    .capNut {
+      border: 1px solid var(--vien);
+      background: var(--nen);
+      color: var(--chu);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .capNut.chon {
+      box-shadow: 0 0 0 2px var(--timNhat);
+      background: var(--tim);
+      border-color: var(--tim);
+      color: #fff !important;
+      opacity: 1 !important;
     }
     :root {
       --nen: #0b1329; --the: #1e294b; --vien: #334155; --chu: #f0f6fc; --phu: #94a3b8;
@@ -779,6 +866,7 @@
         <h1>🗂 Thẻ ghi nhớ Nga – Việt</h1>
         <p class="muted">Chọn một học phần để bắt đầu. Các từ chỉ hiện ra sau khi bạn mở học phần.</p>
         <div class="tongSo" id="tongSo" aria-label="Thống kê toàn thư viện"></div>
+        <div class="capTomTat" id="tomTatCap" aria-label="Thống kê số lượng từ từ Cấp 1 đến Cấp 7"></div>
       </div>
     <section class="hop" id="khuSRS">
       <h2>🧠 Ôn tập hôm nay</h2>
@@ -986,8 +1074,8 @@
 
     <div class="khungThe">
       <div id="card" tabindex="0" role="button" aria-label="Thẻ từ vựng, nhấn để lật">
-        <div class="mat truoc"><div class="capThe" id="capTruoc" hidden></div><div class="chu" id="matTruoc"></div><div class="goiY" id="goiYChu"></div></div>
-        <div class="mat sau"><div class="capThe" id="capSau" hidden></div><div class="chu" id="matSau"></div></div>
+        <div class="mat truoc"><div class="capThe capMau" id="capTruoc" hidden></div><div class="chu" id="matTruoc"></div><div class="goiY" id="goiYChu"></div></div>
+        <div class="mat sau"><div class="capThe capMau" id="capSau" hidden></div><div class="chu" id="matSau"></div></div>
       </div>
       <button id="btnGoiY" class="goc trai">💡 Hiển thị gợi ý</button>
       <button id="nghe" class="goc phai" aria-label="Nghe phát âm tiếng Nga (phím A)" title="Âm thanh (A)">🔊</button>
@@ -1010,6 +1098,7 @@
         <button id="btnTron" class="tron nho" aria-label="Trộn thẻ (phím H)" title="Trộn thẻ (H)">🔀</button>
       </div>
     </div>
+    <div id="thanhLocCap" class="locCapHoc" role="group" aria-label="Học theo cấp bậc" hidden></div>
     <details class="hocThem" id="hocThem">
       <summary>⋯ Tùy chọn khác / Ещё</summary>
       <div class="congTat">
@@ -1017,6 +1106,7 @@
         <label class="theoDoi"><span>Luôn đọc từ Nga 🔊</span><input type="checkbox" id="tuDocNga" checked><i class="cong"></i></label>
       </div>
       <div class="hang" style="justify-content:center">
+        <button id="btnHocCap" class="nut" aria-pressed="false">📶 Học theo cấp bậc</button>
         <button id="btnChiChua" class="nut" aria-pressed="false">🎯 Chỉ học từ chưa thuộc (0)</button>
         <button id="btnDatLai" class="nut">🔄 Đặt lại học phần</button>
         <button id="btnNhan" class="nut">´ Dấu nhấn</button>
@@ -1937,6 +2027,8 @@
 
     // ----- Vòng học: đi hết 1 lượt thì chỉ học tiếp các từ chưa thuộc -----
     var chiChuaThuoc = false;   // đang chỉ học các từ chưa thuộc?
+    var locCapHoc = "tat";      // lọc cấp bậc trong học phần: "tat" | "yeu" (Cấp 1-2) | "0" | "1".."7"
+    var moLocCapHoc = false;    // đang mở thanh chọn cấp bậc trong học phần?
     var vongSo = 1;             // đang ở vòng thứ mấy
     var poolVong = new Set();   // các thẻ phải đi qua trong vòng này
     var daQuaVong = new Set();  // các thẻ đã đi qua trong vòng này
@@ -1965,9 +2057,22 @@
       return chu.charAt(0) + " … (" + chu.length + " ký tự)";
     }
 
-    // Thẻ có nằm trong bộ lọc đang bật không (chưa thuộc)?
+    function khopLocCapHoc(t) {
+      if (locCapHoc === "tat") return true;
+      var c = capBacCuaTu(t);
+      if (locCapHoc === "yeu") return c === 1 || c === 2;
+      return String(c) === locCapHoc;
+    }
+
+    function nhanLocCapHoc() {
+      if (locCapHoc === "tat") return "";
+      if (locCapHoc === "yeu") return "Cấp 1–2 (yếu)";
+      return "Cấp " + locCapHoc;
+    }
+
+    // Thẻ có nằm trong bộ lọc đang bật không (chưa thuộc / cấp bậc)?
     function theHopLe(t) {
-      return (!chiSao || t.sao) && (!chiChuaThuoc || !t.thuoc);
+      return (!chiSao || t.sao) && (!chiChuaThuoc || !t.thuoc) && khopLocCapHoc(t);
     }
 
     // Đứng vào thẻ hợp lệ gần nhất (tính từ thẻ hiện tại đi tới)
@@ -1986,9 +2091,9 @@
       quyetVong = new Map();
     }
 
-    // Đã thuộc hết các thẻ đang học?
+    // Đã học hết các thẻ khớp bộ lọc hiện tại?
     function xongHet() {
-      return chiChuaThuoc && danhSach.length > 0 && !danhSach.some(theHopLe);
+      return (chiChuaThuoc || locCapHoc !== "tat") && danhSach.length > 0 && !danhSach.some(theHopLe);
     }
     // ===== XONG PHIÊN ÔN / XONG HỌC PHẦN: nút đi tiếp =====
     // Học phần kế tiếp (cùng thư mục với học phần hiện tại, theo thứ tự trong thư viện) còn từ chưa thuộc; -1 nếu không còn
@@ -2021,6 +2126,17 @@
         b.onclick = lamGi;
         bang.appendChild(b);
       }
+      if (locCapHoc !== "tat") {
+        nut("📶 Học tất cả cấp bậc", "nut tim", function () {
+          locCapHoc = "tat";
+          chiChuaThuoc = false;
+          vongSo = 1;
+          viTri = 0;
+          dungVaoTheHopLe();
+          batDauVong();
+          hienThi();
+        });
+      }
       if (cheDoSRS) {                                    // xong một phiên «Ôn hôm nay»
         var p = phienSRS();
         if (p.list.length > 0) {
@@ -2040,14 +2156,15 @@
       }
       nut("📚 Trở về thư viện", "nut", function () { hienManHinh("thuvien"); window.scrollTo({ top: 0 }); });
     }
-    // Đi hết một lượt: chuyển sang chỉ học các từ chưa thuộc
+    // Đi hết một lượt: chuyển sang chỉ học các từ chưa thuộc (giữ nguyên bộ lọc cấp bậc nếu đang bật)
     function hetVong() {
-      var tong = danhSach.length;
-      var soThuoc = danhSach.filter(function (t) { return t.thuoc; }).length;
-      var conLai = danhSach.filter(function (t) { return !t.thuoc && (!chiSao || t.sao); }).length;
+      var tap = danhSach.filter(function (t) { return (!chiSao || t.sao) && khopLocCapHoc(t); });
+      var tong = tap.length;
+      var soThuoc = tap.filter(function (t) { return t.thuoc; }).length;
+      var conLai = tap.filter(function (t) { return !t.thuoc; }).length;
       chiChuaThuoc = true;
       if (conLai === 0) {
-        thongBao("🎉 Hoàn thành! Bạn đã thuộc hết " + tong + " từ");
+        thongBao("🎉 Hoàn thành" + (locCapHoc !== "tat" ? " (" + nhanLocCapHoc() + ")" : "") + "! Bạn đã thuộc hết " + tong + " từ");
       } else {
         thongBao("Hết vòng " + vongSo + ": đã biết " + soThuoc + "/" + tong +
                  " · học tiếp " + conLai + " từ chưa thuộc (vòng " + (vongSo + 1) + ")");
@@ -2153,15 +2270,64 @@
       box.appendChild(ds);
     }
 
+    function veThanhLocCapHoc() {
+      var bar = document.getElementById("thanhLocCap");
+      var btn = document.getElementById("btnHocCap");
+      if (!bar || !btn) return;
+      var dem = [0, 0, 0, 0, 0, 0, 0, 0];
+      danhSach.forEach(function (t) { dem[capBacCuaTu(t)]++; });
+      var yeu = dem[1] + dem[2];
+
+      btn.setAttribute("aria-pressed", locCapHoc !== "tat" || moLocCapHoc);
+      btn.textContent = locCapHoc !== "tat"
+        ? ("📶 Đang lọc: " + nhanLocCapHoc())
+        : ("📶 Học theo cấp bậc" + (yeu > 0 ? " (Cấp 1–2: " + yeu + ")" : ""));
+
+      var hienBar = danhSach.length > 0 && (moLocCapHoc || locCapHoc !== "tat");
+      bar.hidden = !hienBar;
+      if (!hienBar) return;
+
+      bar.innerHTML = "";
+      function themNut(nhan, gt, lopMau) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "capNut" + (lopMau ? (" capMau " + lopMau) : "") + (locCapHoc === gt ? " chon" : "");
+        b.textContent = nhan;
+        b.onclick = function () {
+          locCapHoc = gt;
+          chiChuaThuoc = false;
+          vongSo = 1;
+          viTri = 0;
+          dangLat = false;
+          hienGoiY = false;
+          daDocKhoa = "";
+          dungVaoTheHopLe();
+          batDauVong();
+          hienThi();
+        };
+        bar.appendChild(b);
+      }
+      themNut("Tất cả (" + danhSach.length + ")", "tat", "");
+      themNut("⚡ Cấp 1–2 yếu (" + yeu + ")", "yeu", "cap1");
+      if (dem[0] > 0 || locCapHoc === "0") themNut("Cấp 0 (" + dem[0] + ")", "0", "cap0");
+      for (var c = 1; c <= 7; c++) {
+        if (dem[c] > 0 || locCapHoc === String(c)) {
+          themNut("C" + c + " (" + dem[c] + ")", String(c), "cap" + c);
+        }
+      }
+    }
+
     function hienThi() {
       if (nguonVong !== danhSach) {            // đổi sang học phần khác → bắt đầu vòng mới
         nguonVong = danhSach;
         chiChuaThuoc = false;
+        locCapHoc = "tat";
+        moLocCapHoc = false;
         vongSo = 1;
         batDauVong();
-      } else {                                  // bỏ khỏi vòng những thẻ vừa bị xóa
+      } else {                                  // bỏ khỏi vòng những thẻ vừa bị xóa / rời bộ lọc cấp
         var con = new Set(danhSach);
-        poolVong.forEach(function (t) { if (!con.has(t)) { poolVong.delete(t); daQuaVong.delete(t); } });
+        poolVong.forEach(function (t) { if (!con.has(t) || !khopLocCapHoc(t)) { poolVong.delete(t); daQuaVong.delete(t); } });
         quyetVong.forEach(function (v, t) { if (!con.has(t)) quyetVong.delete(t); });
       }
 
@@ -2184,9 +2350,10 @@
       nutChua.textContent = "🎯 Chỉ học từ chưa thuộc (" + (danhSach.length - soThuoc) + ")";
       nutChua.setAttribute("aria-pressed", chiChuaThuoc);
 
+      veThanhLocCapHoc();
       var nhanVong = document.getElementById("nhanVong");
       nhanVong.textContent = danhSach.length === 0 ? "" :
-        "Vòng " + vongSo + (chiChuaThuoc ? " · chỉ từ chưa thuộc" : "") +
+        "Vòng " + vongSo + (locCapHoc !== "tat" ? " · " + nhanLocCapHoc() : "") + (chiChuaThuoc ? " · chỉ từ chưa thuộc" : "") +
         " · đã qua " + daQuaVong.size + " / " + poolVong.size + " thẻ";
       capNhatDiTiep();   // xong phiên / xong học phần thì hiện nút đi tiếp
       var nutSao = document.getElementById("btnSao");
@@ -2212,7 +2379,7 @@
           el.textContent = chuCap;
           el.title = moTa;
           el.setAttribute("aria-label", moTa);
-          el.classList.toggle("cap0", c === 0);
+          el.className = "capThe capMau cap" + c;
         });
       }
 
@@ -2232,12 +2399,14 @@
 
       if (viTri >= danhSach.length) viTri = 0;
 
-      if (xongHet()) {                          // đã thuộc hết mọi thẻ đang học
+      if (xongHet()) {                          // đã học hết mọi thẻ khớp bộ lọc
         capNhatHuyHieuCap(null);
-        matTruoc.textContent = cheDoSRS
-          ? "🎉 Xong phiên ôn hôm nay! Về «📚 Thư viện» để xem lịch ôn tiếp theo."
-          : "🎉 Bạn đã thuộc hết! Bấm «🔄 Đặt lại học phần» để học lại, " +
-            "hoặc tắt «🎯 Chỉ học từ chưa thuộc» để xem lại tất cả.";
+        matTruoc.textContent = locCapHoc !== "tat"
+          ? ("🎉 Không còn từ nào thuộc " + nhanLocCapHoc() + " trong học phần này! Chọn cấp khác hoặc bấm «📶 Học tất cả cấp bậc».")
+          : (cheDoSRS
+            ? "🎉 Xong phiên ôn hôm nay! Về «📚 Thư viện» để xem lịch ôn tiếp theo."
+            : "🎉 Bạn đã thuộc hết! Bấm «🔄 Đặt lại học phần» để học lại, " +
+              "hoặc tắt «🎯 Chỉ học từ chưa thuộc» để xem lại tất cả.");
         matSau.textContent = "";
         goiYChu.textContent = "";
         veHopCachHoc(null);
@@ -2251,6 +2420,7 @@
         return;
       }
 
+      if (!theHopLe(danhSach[viTri])) dungVaoTheHopLe();
       var tu = danhSach[viTri];
       capNhatHuyHieuCap(tu);
       var truocText = chieu === "nga" ? hienNga(tu) : tu.viet;
@@ -2470,6 +2640,41 @@
 
     document.getElementById("btnSao").onclick = ganSao;
     document.getElementById("btnSua").onclick = suaThe;
+
+    // Bật / tắt thanh «Học theo cấp bậc» (ưu tiên chọn nhanh Cấp 1–2 yếu)
+    document.getElementById("btnHocCap").onclick = function () {
+      if (locCapHoc !== "tat" && moLocCapHoc) {
+        locCapHoc = "tat";
+        moLocCapHoc = false;
+        chiChuaThuoc = false;
+        vongSo = 1;
+        viTri = 0;
+        dangLat = false;
+        hienGoiY = false;
+        dungVaoTheHopLe();
+        batDauVong();
+        hienThi();
+        thongBao("Đã chuyển về học tất cả cấp bậc");
+        return;
+      }
+      moLocCapHoc = !moLocCapHoc;
+      if (moLocCapHoc && locCapHoc === "tat") {
+        var coYeu = danhSach.some(function (t) { var c = capBacCuaTu(t); return c === 1 || c === 2; });
+        if (coYeu) {
+          locCapHoc = "yeu";
+          chiChuaThuoc = false;
+          vongSo = 1;
+          viTri = 0;
+          dangLat = false;
+          hienGoiY = false;
+          daDocKhoa = "";
+          dungVaoTheHopLe();
+          batDauVong();
+          thongBao("Đang ôn riêng các từ Cấp 1–2 còn yếu");
+        }
+      }
+      hienThi();
+    };
 
     // Bật / tắt "chỉ học từ chưa thuộc" (tự bật sau khi đi hết 1 lượt)
     document.getElementById("btnChiChua").onclick = function () {
@@ -2887,10 +3092,13 @@
     }
 
     function veTongSo() {
-      var tong = 0, thuoc = 0;
+      var tong = 0, thuoc = 0, demCap = [0, 0, 0, 0, 0, 0, 0, 0];
       thuVien.forEach(function (hp) {
         tong += hp.tu.length;
-        thuoc += hp.tu.filter(function (t) { return t.thuoc; }).length;
+        hp.tu.forEach(function (t) {
+          if (t.thuoc) thuoc++;
+          demCap[capBacCuaTu(t)]++;
+        });
       });
       var vung = document.getElementById("tongSo");
       vung.innerHTML = "";
@@ -2898,12 +3106,47 @@
        ["Học phần", thuVien.length], ["Thư mục", thuMuc.length]].forEach(function (x) {
         var o = document.createElement(x[2] ? "button" : "div");
         o.className = "oSo" + (x[2] ? " chinh" : "");
-        if (x[2]) { o.onclick = moTuDien; o.title = "Xem tất cả từ theo bảng chữ cái Nga"; }
+        if (x[2]) { o.onclick = function () { moTuDien("tat"); }; o.title = "Xem tất cả từ theo bảng chữ cái Nga"; }
         var b = document.createElement("b"); b.textContent = x[1];
         var n = document.createElement("span"); n.textContent = x[0] + (x[2] ? " · xem danh sách ›" : "");
         o.appendChild(b); o.appendChild(n);
         vung.appendChild(o);
       });
+
+      // Thẻ tóm tắt số lượng từ theo từng cấp (Cấp 1 → Cấp 7) ngay ở màn hình Thư viện
+      var capBox = document.getElementById("tomTatCap");
+      if (capBox) {
+        capBox.innerHTML = "";
+        var dau = document.createElement("div");
+        dau.className = "capTomTatDau";
+        var trai = document.createElement("span");
+        trai.innerHTML = "<b>🏅 Thống kê cấp bậc (1 → 7)</b> · chạm để lọc từ";
+        var phai = document.createElement("span");
+        phai.textContent = "Chưa xếp cấp (C0): " + demCap[0];
+        dau.appendChild(trai);
+        dau.appendChild(phai);
+        capBox.appendChild(dau);
+
+        var luoi = document.createElement("div");
+        luoi.className = "capTomTatLuoi";
+        for (var c = 1; c <= 7; c++) {
+          (function (capSo) {
+            var o = document.createElement("button");
+            o.type = "button";
+            o.className = "capO capMau cap" + capSo;
+            o.title = "Xem tất cả từ Cấp " + capSo + " (" + SRS_KHOANG[capSo] + " ngày)";
+            o.onclick = function () { moTuDien(String(capSo)); };
+            var so = document.createElement("b");
+            so.textContent = demCap[capSo];
+            var nhan = document.createElement("span");
+            nhan.textContent = "Cấp " + capSo;
+            o.appendChild(so);
+            o.appendChild(nhan);
+            luoi.appendChild(o);
+          })(c);
+        }
+        capBox.appendChild(luoi);
+      }
     }
 
     // Hàng thẻ phân loại: "Tất cả" + các thẻ + nút ＋ (hiện khi đang chọn một thư mục)
@@ -3639,14 +3882,14 @@
       gan.disabled = daChon.size === 0 || document.getElementById("chonLoai").value === "";
     }
 
-    function moTuDien() {
+    function moTuDien(capBanDau) {
       document.getElementById("manThuVien").style.display = "none";
       document.getElementById("manTuDien").style.display = "";
       document.getElementById("timTu").value = "";
       chiTrung = false;
       cheDoChon = false;
       locLoai = "tat";
-      locCap = "tat";
+      locCap = (typeof capBanDau === "string") ? capBanDau : "tat";
       daChon.clear();
       veTuDien();
       window.scrollTo({ top: 0 });
