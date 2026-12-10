@@ -1,0 +1,55 @@
+name: Build Android APK (Thẻ Nga)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'icon-192.png'
+      - 'icon-512.png'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - '.github/workflows/build-android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tải mã nguồn repo
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cài đặt Java 17 (cho Gradle Android)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Chuẩn bị file web & cài đặt Capacitor
+        run: |
+          node scripts/prepare-android.mjs --web
+          npm install
+          npx cap add android
+          node scripts/prepare-android.mjs --android
+          npx cap sync android
+
+      - name: Biên dịch file APK Android
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Đổi tên file APK cho dễ nhận diện
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk The-Tu-Vung-Tieng-Nga-Android.apk
+
+      - name: Xuất file APK để tải về tablet Samsung
+        uses: actions/upload-artifact@v4
+        with:
+          name: The-Tu-Vung-Tieng-Nga-Android-APK
+          path: The-Tu-Vung-Tieng-Nga-Android.apk
+          retention-days: 30

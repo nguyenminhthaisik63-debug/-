@@ -1,5 +1,5 @@
 // Bản lưu offline. Khi sửa app, đổi số phiên bản để máy tải lại bản mới.
-var CACHE = "flashcard-nga-v26";
+var CACHE = "flashcard-nga-v27";
 var FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -47,9 +47,7 @@ self.addEventListener("push", function (e) {
   }
   var title = data.title || "🧠 Nhắc học tiếng Nga";
   var opts = {
-    body: data.body || (typeof data.dueCount === "number"
-      ? ("Hôm nay còn " + data.dueCount + " từ chưa ôn — vào ôn tập ngay nhé!")
-      : "Hôm nay còn từ chưa ôn — vào ôn tập từ vựng tiếng Nga nhé!"),
+    body: data.body || (typeof data.dueCount === "number" ? ("Hôm nay còn " + data.dueCount + " từ chưa ôn — vào ôn tập ngay nhé!") : "Hôm nay còn từ chưa ôn — vào ôn tập từ vựng tiếng Nga nhé!"),
     icon: "./icon-192.png",
     badge: "./icon-192.png",
     vibrate: [180, 90, 180],

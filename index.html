@@ -60,6 +60,42 @@
     }
     .nutZenThoat:hover { background: var(--hover2); color: var(--chu); }
     #khuHoc.zenMode .nutZenThoat { display: block; }
+    .capThe {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 8px;
+      margin-bottom: 8px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0;
+      background: rgba(56, 189, 248, .16);
+      border: 1px solid rgba(56, 189, 248, .42);
+      color: var(--timNhat);
+      user-select: none;
+    }
+    .capThe.cap0 {
+      background: var(--hover2);
+      border-color: var(--vien);
+      color: var(--phu);
+      opacity: .75;
+    }
+    .capThe[hidden] { display: none !important; }
+    #khuHoc.zenMode .capThe {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      margin: 0;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 7px;
+      font-size: 12px;
+      opacity: .78;
+    }
     :root {
       --nen: #0b1329; --the: #1e294b; --vien: #334155; --chu: #f0f6fc; --phu: #94a3b8;
       --tim: #0284c7; --timNhat: #38bdf8; --cam: #f97316; --luc: #10b981; --do: #ef4444;
@@ -898,6 +934,7 @@
       </div>
       <p class="muted" id="tdDem" aria-live="polite"></p>
       <input type="text" id="timTu" placeholder="Tìm từ tiếng Nga hoặc nghĩa tiếng Việt…" aria-label="Tìm từ" autocomplete="off" style="width:100%">
+      <div class="hang" id="chipCap" role="group" aria-label="Lọc theo cấp bậc"></div>
       <div class="hang" id="chipLoai" role="group" aria-label="Lọc theo từ loại"></div>
       <div class="hang">
         <button id="locTrung" class="nut" aria-pressed="false">🔁 Chỉ hiện từ trùng (0)</button>
@@ -908,6 +945,8 @@
         <button id="chonHet" class="nut">☑ Chọn tất cả đang hiện</button>
         <button id="tuChon" class="nut">✨ Tự chọn bản thừa (giữ 1 bản mỗi từ)</button>
         <button id="boChon" class="nut">Bỏ chọn tất cả</button>
+        <select id="chonCap" aria-label="Cấp bậc muốn gán"></select>
+        <button id="ganCap" class="nut tim" disabled>Gán cấp</button>
         <select id="chonLoai" aria-label="Từ loại muốn gán"></select>
         <button id="ganLoai" class="nut tim" disabled>Gán từ loại</button>
         <button id="xoaChon" class="nut nguy" disabled>🗑 Xóa đã chọn (0)</button>
@@ -947,8 +986,8 @@
 
     <div class="khungThe">
       <div id="card" tabindex="0" role="button" aria-label="Thẻ từ vựng, nhấn để lật">
-        <div class="mat truoc"><div class="chu" id="matTruoc"></div><div class="goiY" id="goiYChu"></div></div>
-        <div class="mat sau"><div class="chu" id="matSau"></div></div>
+        <div class="mat truoc"><div class="capThe" id="capTruoc" hidden></div><div class="chu" id="matTruoc"></div><div class="goiY" id="goiYChu"></div></div>
+        <div class="mat sau"><div class="capThe" id="capSau" hidden></div><div class="chu" id="matSau"></div></div>
       </div>
       <button id="btnGoiY" class="goc trai">💡 Hiển thị gợi ý</button>
       <button id="nghe" class="goc phai" aria-label="Nghe phát âm tiếng Nga (phím A)" title="Âm thanh (A)">🔊</button>
@@ -1690,8 +1729,34 @@
       return t.han ? Math.min(Math.max(t.ob || 0, 0), SRS_KHOANG.length - 1) : -1;
     }
 
+    // Cấp bậc của từ: 0 = chưa xếp cấp / vừa quên; 1..7 tương ứng 1, 3, 7, 14, 30, 60, 120 ngày
+    function capBacCuaTu(t) {
+      if (!t || !t.han) return 0;
+      return Math.min(Math.max(t.ob || 0, 0), SRS_KHOANG.length - 1);
+    }
+
+    function datCapBacChoTu(t, cap) {
+      var c = Math.min(Math.max(parseInt(cap, 10) || 0, 0), SRS_KHOANG.length - 1);
+      if (c <= 0) {
+        delete t.ob;
+        delete t.han;
+        delete t.oc;
+        delete t.dau;
+      } else {
+        t.ob = c;
+        t.han = srsNgay(SRS_KHOANG[c]);
+        t.oc = Date.now();
+        if (!t.dau) t.dau = t.oc;
+      }
+    }
+
+    function nhanCapBac(t) {
+      var c = capBacCuaTu(t);
+      return c > 0 ? ("Cấp " + c + " (" + SRS_KHOANG[c] + "d)") : "Cấp 0";
+    }
+
     function tenNhomSRS(b) {
-      return b < 0 ? "Chưa được ôn" : (b === 0 ? "Vừa quên · ôn lại ngay" : "Nhóm " + SRS_KHOANG[b] + " ngày");
+      return b < 0 ? "Chưa xếp cấp (chưa ôn)" : (b === 0 ? "Cấp 0 · Vừa quên (ôn lại ngay)" : "Cấp " + b + " · " + SRS_KHOANG[b] + " ngày");
     }
 
     // Đếm số từ ở mỗi bậc (một lượt duyệt qua mọi học phần)
@@ -2130,7 +2195,29 @@
       document.querySelector(".khungThe").classList.toggle("khongLoa", tuDocNga);
       document.getElementById("btnDatLai").style.display = cheDoSRS ? "none" : "";
 
+      var capTruocEl = document.getElementById("capTruoc");
+      var capSauEl = document.getElementById("capSau");
+      function capNhatHuyHieuCap(tuHienTai) {
+        if (!capTruocEl || !capSauEl) return;
+        if (!tuHienTai) {
+          capTruocEl.hidden = true;
+          capSauEl.hidden = true;
+          return;
+        }
+        var c = capBacCuaTu(tuHienTai);
+        var chuCap = String(c);
+        var moTa = c > 0 ? ("Cấp " + c + " (" + SRS_KHOANG[c] + " ngày)") : "Chưa xếp cấp (Cấp 0)";
+        [capTruocEl, capSauEl].forEach(function (el) {
+          el.hidden = false;
+          el.textContent = chuCap;
+          el.title = moTa;
+          el.setAttribute("aria-label", moTa);
+          el.classList.toggle("cap0", c === 0);
+        });
+      }
+
       if (danhSach.length === 0) {
+        capNhatHuyHieuCap(null);
         matTruoc.textContent = "Học phần này chưa có từ nào. Hãy thêm từ ở bên dưới!";
         matSau.textContent = "";
         veHopCachHoc(null);
@@ -2146,6 +2233,7 @@
       if (viTri >= danhSach.length) viTri = 0;
 
       if (xongHet()) {                          // đã thuộc hết mọi thẻ đang học
+        capNhatHuyHieuCap(null);
         matTruoc.textContent = cheDoSRS
           ? "🎉 Xong phiên ôn hôm nay! Về «📚 Thư viện» để xem lịch ôn tiếp theo."
           : "🎉 Bạn đã thuộc hết! Bấm «🔄 Đặt lại học phần» để học lại, " +
@@ -2164,6 +2252,7 @@
       }
 
       var tu = danhSach[viTri];
+      capNhatHuyHieuCap(tu);
       var truocText = chieu === "nga" ? hienNga(tu) : tu.viet;
       var sauText = chieu === "nga" ? tu.viet : hienNga(tu);
       var badgeSau = tu.loai === "dgt"
@@ -2344,15 +2433,26 @@
       if (danhSach.length === 0 || xongHet()) return;
       var tu = danhSach[viTri];
       var tuyLoai = [["", "(Chưa phân loại)"]].concat(LOAI);
+      var tuyCap = [
+        ["0", "Cấp 0 (Chưa xếp cấp)"],
+        ["1", "Cấp 1 (1 ngày)"],
+        ["2", "Cấp 2 (3 ngày)"],
+        ["3", "Cấp 3 (7 ngày)"],
+        ["4", "Cấp 4 (14 ngày)"],
+        ["5", "Cấp 5 (30 ngày)"],
+        ["6", "Cấp 6 (60 ngày)"],
+        ["7", "Cấp 7 (120 ngày)"]
+      ];
       thoai({ tieuDe: "✏ Sửa thẻ", noiDung: "Gõ ' ngay sau nguyên âm để đặt dấu nhấn, ví dụ вода'.", ok: "Lưu",
               truong: [
                 { nhan: "Tiếng Nga / По-русски", giaTri: hienNga(tu), lang: "ru" },
                 { nhan: "Nghĩa tiếng Việt / Значение", giaTri: tu.viet },
                 { nhan: "Ví dụ / Пример (không bắt buộc)", giaTri: tu.vidu || "", lang: "ru" },
                 { nhan: "Từ loại / Часть речи", loai: "select", giaTri: tu.loai || "", tuyChon: tuyLoai },
+                { nhan: "Cấp bậc ôn tập (Cấp 1–7)", loai: "select", giaTri: String(capBacCuaTu(tu)), tuyChon: tuyCap },
                 { nhan: "Động từ đi với cách (nếu là động từ)", loai: "cach", giaTri: tu.cach || [] }
               ] }, function (v) {
-        var nga = v[0].trim(), viet = v[1].trim(), vidu = v[2].trim(), loaiMoi = v[3], cachMoi = chuanCach(v[4]);
+        var nga = v[0].trim(), viet = v[1].trim(), vidu = v[2].trim(), loaiMoi = v[3], capMoi = parseInt(v[4], 10) || 0, cachMoi = chuanCach(v[5]);
         if (nga === "" || viet === "") { baoTin("Không được để trống từ và nghĩa!"); return; }
         var tn = tachNhan(nga);
         tu.nga = tn.nga;
@@ -2360,6 +2460,7 @@
         tu.viet = viet;
         if (vidu) tu.vidu = vidu; else delete tu.vidu;
         if (loaiMoi) { tu.loai = loaiMoi; delete tu.loaiDoan; } else { delete tu.loai; delete tu.loaiDoan; }
+        if (capMoi !== capBacCuaTu(tu)) datCapBacChoTu(tu, capMoi);
         if (loaiMoi === "dgt" && cachMoi.length) tu.cach = cachMoi; else delete tu.cach;
         theCachHienTai = null;
         luu();
@@ -3430,6 +3531,7 @@
     var daChon = new Set(); // các thẻ được chọn (lưu theo chính đối tượng thẻ)
     var cheDoChon = false;  // bật ô tích chọn ở mọi chế độ xem
     var locLoai = "tat";    // lọc từ loại: "tat" | "none" | mã từ loại
+    var locCap = "tat";     // lọc cấp bậc: "tat" | "0" | "1".."7"
     var dsHienTai = [];     // danh sách đang hiển thị (sau mọi bộ lọc)
 
     // ----- Từ loại -----
@@ -3477,6 +3579,25 @@
       return t.loai ? (LOAI_TEN[t.loai] || t.loai) + (t.loaiDoan ? "?" : "") : "";
     }
 
+    function veChipCap(dem, tong) {
+      var v = document.getElementById("chipCap");
+      if (!v) return;
+      v.innerHTML = "";
+      function chip(nhan, gt) {
+        var b = document.createElement("button");
+        b.className = "muc" + (locCap === gt ? " mucMo" : "");
+        b.textContent = nhan;
+        b.onclick = function () { locCap = gt; veTuDien(); };
+        v.appendChild(b);
+      }
+      chip("Tất cả cấp (" + tong + ")", "tat");
+      for (var c = 1; c <= 7; c++) {
+        var k = String(c);
+        chip("Cấp " + c + " · " + SRS_KHOANG[c] + "d (" + (dem[k] || 0) + ")", k);
+      }
+      chip("Cấp 0 (" + (dem["0"] || 0) + ")", "0");
+    }
+
     function veChipLoai(dem, tong) {
       var v = document.getElementById("chipLoai");
       v.innerHTML = "";
@@ -3508,6 +3629,11 @@
       var nut = document.getElementById("xoaChon");
       nut.textContent = "🗑 Xóa đã chọn (" + daChon.size + ")";
       nut.disabled = daChon.size === 0;
+      var ganC = document.getElementById("ganCap");
+      if (ganC) {
+        ganC.textContent = "Gán cấp cho " + daChon.size + " từ";
+        ganC.disabled = daChon.size === 0 || document.getElementById("chonCap").value === "";
+      }
       var gan = document.getElementById("ganLoai");
       gan.textContent = "Gán từ loại cho " + daChon.size + " từ";
       gan.disabled = daChon.size === 0 || document.getElementById("chonLoai").value === "";
@@ -3520,6 +3646,7 @@
       chiTrung = false;
       cheDoChon = false;
       locLoai = "tat";
+      locCap = "tat";
       daChon.clear();
       veTuDien();
       window.scrollTo({ top: 0 });
@@ -3543,7 +3670,13 @@
       nutTrung.setAttribute("aria-pressed", chiTrung);
       if (chiTrung) ds = ds.filter(function (x) { return dem[x.k] > 1; });
 
-      // Lọc theo từ loại (số trên các nút tính sau bộ lọc trùng, trước bộ lọc tìm kiếm)
+      // Lọc theo cấp bậc (Cấp 1..7 & Cấp 0)
+      var demCap = Object.create(null);
+      ds.forEach(function (x) { var c = String(capBacCuaTu(x.t)); demCap[c] = (demCap[c] || 0) + 1; });
+      veChipCap(demCap, ds.length);
+      if (locCap !== "tat") ds = ds.filter(function (x) { return String(capBacCuaTu(x.t)) === locCap; });
+
+      // Lọc theo từ loại (số trên các nút tính sau bộ lọc trùng & cấp bậc, trước bộ lọc tìm kiếm)
       var demLoai = Object.create(null);
       ds.forEach(function (x) { var l = x.t.loai || "none"; demLoai[l] = (demLoai[l] || 0) + 1; });
       veChipLoai(demLoai, ds.length);
@@ -3560,7 +3693,7 @@
 
       document.getElementById("tdDem").textContent = chiTrung
         ? soTrung + " từ bị trùng · " + ds.length + " dòng" + (loc ? " khớp tìm kiếm" : "") + " (×N là số lần xuất hiện)"
-        : ((loc || locLoai !== "tat") ? ds.length + " / " + tong + " từ khớp"
+        : ((loc || locLoai !== "tat" || locCap !== "tat") ? ds.length + " / " + tong + " từ khớp"
                : tong + " từ trong toàn bộ thư viện (từ trùng ở nhiều học phần được tính riêng)");
 
       var khung = document.createDocumentFragment();
@@ -3579,7 +3712,7 @@
         var a = document.createElement("span"); a.textContent = hienNga(x.t); a.lang = "ru";
         var b = document.createElement("span"); b.textContent = x.t.viet;
         var c = document.createElement("small");
-        c.textContent = [dem[x.k] > 1 ? "×" + dem[x.k] : "", nhanLoai(x.t), laDongTuCoCach(x.t) ? moTaCach(x.t.cach) : "", x.t.vidu ? "«" + x.t.vidu + "»" : "", (x.t.thuoc ? "✓ " : "") + thuVien[x.hp].ten]
+        c.textContent = [dem[x.k] > 1 ? "×" + dem[x.k] : "", nhanCapBac(x.t), nhanLoai(x.t), laDongTuCoCach(x.t) ? moTaCach(x.t.cach) : "", x.t.vidu ? "«" + x.t.vidu + "»" : "", (x.t.thuoc ? "✓ " : "") + thuVien[x.hp].ten]
           .filter(function (p) { return p; }).join(" · ");
         r.appendChild(a); r.appendChild(b); r.appendChild(c);
         r.onclick = function () { moHocPhan(x.hp); viTri = x.j; hienThi(); };
@@ -3646,6 +3779,29 @@
     document.getElementById("chonHet").onclick = function () {
       dsHienTai.forEach(function (x) { daChon.add(x.t); });
       veTuDien();
+    };
+
+    // Danh sách cấp bậc trong ô chọn
+    (function () {
+      var selC = document.getElementById("chonCap");
+      if (!selC) return;
+      function opt(v, t) { var o = document.createElement("option"); o.value = v; o.textContent = t; selC.appendChild(o); }
+      opt("", "Chọn cấp bậc…");
+      for (var c = 1; c <= 7; c++) opt(String(c), "Cấp " + c + " (" + SRS_KHOANG[c] + " ngày)");
+      opt("0", "Cấp 0 (Chưa xếp cấp)");
+      selC.onchange = capNhatThanhXoa;
+    })();
+
+    document.getElementById("ganCap").onclick = function () {
+      var v = document.getElementById("chonCap").value;
+      if (daChon.size === 0 || v === "") return;
+      var c = parseInt(v, 10) || 0;
+      var n = daChon.size;
+      daChon.forEach(function (t) { datCapBacChoTu(t, c); });
+      daChon.clear();
+      luu();
+      veTuDien();
+      thongBao("Đã xếp " + n + " từ vào Cấp " + c + (c > 0 ? " (" + SRS_KHOANG[c] + " ngày)" : ""));
     };
 
     // Danh sách từ loại trong ô chọn
@@ -5347,32 +5503,49 @@
     function dongBoLichNative() {
       var ln = layCapLN();
       if (!ln || capPerm !== "granted") return;
-      ln.getPending().then(function (res) {
-        var huy = (res && res.notifications ? res.notifications : [])
-          .filter(function (n) { return n.id >= 1000 && n.id < 2000; })
-          .map(function (n) { return { id: n.id }; });
-        return huy.length ? ln.cancel({ notifications: huy }) : null;
+      // Hủy toàn bộ thông báo cũ (cả ID từ getPending lẫn 1001..1070 từ bản trước)
+      var idCoDinh = [];
+      for (var k = 1001; k <= 1070; k++) idCoDinh.push({ id: k });
+      ln.getPending().catch(function () { return { notifications: [] }; }).then(function (res) {
+        var seen = {};
+        var huy = [];
+        idCoDinh.forEach(function (x) { seen[x.id] = true; huy.push(x); });
+        (res && res.notifications ? res.notifications : []).forEach(function (n) {
+          var nid = Number(n.id);
+          if (nid >= 1000 && nid < 2000 && !seen[nid]) {
+            seen[nid] = true;
+            huy.push({ id: nid });
+          }
+        });
+        return ln.cancel({ notifications: huy }).catch(function () {});
       }).then(function () {
         if (!cfg.nhacBat || !cfg.nhacGios.length) return null;
         var slots = moscowSlotEpochs(cfg.nhacGios, 7);
         if (!slots.length) return null;
-        var list = slots.map(function (s, idx) {
-          return {
-            id: 1001 + idx,
-            title: "🧠 Nhắc học tiếng Nga",
-            body: taoNoiDungNhacHoc(s.ts, s.gio),
-            channelId: CAP_CHANNEL,
-            schedule: { at: new Date(s.ts), allowWhileIdle: true }
-          };
+        var taoList = function (choPhepExact) {
+          return slots.map(function (s, idx) {
+            return {
+              id: 1001 + idx,
+              title: "🧠 Nhắc học tiếng Nga",
+              body: taoNoiDungNhacHoc(s.ts, s.gio),
+              channelId: CAP_CHANNEL,
+              schedule: { at: new Date(s.ts), allowWhileIdle: choPhepExact }
+            };
+          });
+        };
+        // Android 14–16 có thể chặn exact alarm nếu chưa cấp quyền đặc biệt → tự động dự phòng allowWhileIdle: false
+        return ln.schedule({ notifications: taoList(true) }).catch(function () {
+          return ln.schedule({ notifications: taoList(false) });
         });
-        return ln.schedule({ notifications: list });
       }).then(function () {
         var info = typeof window._thongTinNhacHoc === "function" ? window._thongTinNhacHoc() : null;
         var demTxt = info ? (" · Hôm nay còn " + info.den + " từ chưa ôn") : "";
         if (pushStat) pushStat.textContent = cfg.nhacBat
           ? ("✓ Đã hẹn " + cfg.nhacGios.length + " khung giờ trên Android" + demTxt)
           : "Đã tắt lịch nhắc trên Android";
-      }).catch(function () {});
+      }).catch(function (err) {
+        if (pushStat) pushStat.textContent = "⚠ Lỗi hẹn thông báo Android: " + (err && err.message ? err.message : err);
+      });
     }
 
     function banThongBaoNoi(tieuDe, noiDung, tag) {
@@ -5704,7 +5877,11 @@
     }
 
     function kiemTraNhacHoc() {
-      if (!cfg.nhacBat || !cfg.nhacGios.length || !hoTroTB() || Notification.permission !== "granted") return;
+      var coQuyen = layCapLN() ? (capPerm === "granted") : (typeof Notification !== "undefined" && Notification.permission === "granted");
+      if (!cfg.nhacBat || !cfg.nhacGios.length || !hoTroTB() || !coQuyen) return;
+      // Trên app Android native, lịch thông báo đã do dongBoLichNative() quản lý trực tiếp
+      if (layCapLN()) return;
+
       var now = moscowNow();
       var daGui = {};
       try {
@@ -5737,7 +5914,7 @@
         capNhatUIThongBao();
         dongBoLichNative();
         dongBoPushWorker(false);
-      }, 700);
+      }, 600);
     };
 
     setInterval(kiemTraNhacHoc, 30000);
@@ -5872,6 +6049,9 @@
     widget.onclick = function (e) {
       e.stopPropagation();
       pop.classList.toggle("mo");
+      if (pop.classList.contains("mo") && typeof window._capNhatLichThongBao === "function") {
+        window._capNhatLichThongBao();
+      }
     };
     btnDongPop.onclick = function () { pop.classList.remove("mo"); };
     document.addEventListener("click", function (e) {
